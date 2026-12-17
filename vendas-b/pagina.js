@@ -34,6 +34,12 @@ const FICHAS = {
     lista: ['Parcelas e atrasos à vista', 'Horas e despesas lançadas por processo'],
     foto: 'financeiro', alt: 'Financeiro do Rito com contratos de honorários, recebimentos e faturas',
   },
+  martelo: {
+    titulo: 'Martelo é quem junta a turma.',
+    texto: 'Clientes, agenda e equipe ficam com ele. A ficha do cliente tem CPF ou CNPJ conferidos, casos, documentos pendentes e conversas. A agenda da semana mostra audiências e perícias, e lembra o cliente pelo WhatsApp.',
+    lista: ['Agenda da equipe com lembrete ao cliente', 'Convites para advogados, estagiários e secretaria, cada um com o seu cargo'],
+    foto: 'agenda', alt: 'Agenda semanal do Rito com audiências e compromissos da equipe',
+  },
   vitrine: {
     titulo: 'Vitrine é o site do escritório.',
     texto: 'Cada escritório ganha a própria página, dentro das regras de publicidade da OAB (Provimento 205/2021). Textos, fotos, áreas de atuação e endereço você muda no painel, sem chamar ninguém.',
@@ -56,7 +62,8 @@ function falar(b, texto) {
   const rc = b.querySelector('.boneco-corpo').getBoundingClientRect();
   balao.textContent = texto;
   balao.classList.remove('mostra');
-  const x = Math.min(Math.max(rc.left + rc.width / 2 - rp.left, 90), rp.width - 90);
+  const meia = balao.offsetWidth / 2 + 8;
+  const x = Math.min(Math.max(rc.left + rc.width / 2 - rp.left, meia), rp.width - meia);
   balao.style.left = `${x}px`;
   balao.style.top = `${rc.top - rp.top - balao.offsetHeight - 14}px`;
   requestAnimationFrame(() => balao.classList.add('mostra'));

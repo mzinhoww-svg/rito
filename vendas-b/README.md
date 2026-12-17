@@ -13,6 +13,8 @@ bonecos de pelúcia que representam as partes do Rito. O Caddy da imagem Docker 
 | Zap (balão de conversa) | WhatsApp do escritório | `whatsapp.webp` |
 | Balança | Financeiro e honorários | `financeiro.webp` |
 | Vitrine (casinha) | Site do escritório | `site.webp` |
+| Martelo (o mascote do Rito, líder da turma) | Clientes, agenda e equipe | `agenda.webp` |
+| Cadeado (só nas seções, fora do palco) | Segurança e LGPD | |
 
 Os bonecos são renders 3D originais feitos para o Rito (three.js com pelo em camadas), exportados como WebP com fundo
 transparente. Os olhos são HTML/CSS por cima da imagem: piscam, seguem o cursor e olham para o formulário. Os pés são
