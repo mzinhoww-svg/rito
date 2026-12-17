@@ -204,6 +204,75 @@ test('painel geral: senha reserva só com número de admin', async () => {
   assert.equal((await S('GET', '/api/admin/resumo')).status, 200);
 });
 
+test('painel geral: ficha do escritório, usuários, ajustes, planos, ajustes da plataforma e registro', async () => {
+  const S = sessao();
+  assert.equal((await S('POST', '/api/admin/senha', { whatsapp: '65996227110', senha: 'senha-reserva-do-admin-123' })).status, 200);
+  const souza = (await S('GET', '/api/admin/escritorios')).corpo.escritorios.find((e) => /Souza/.test(e.nome));
+
+  // planos
+  const p = await S('POST', '/api/admin/planos', { nome: 'Profissional', preco_mensal: '297', limite_usuarios: 5 });
+  assert.equal(p.status, 201, JSON.stringify(p.corpo));
+  assert.equal((await S('POST', '/api/admin/planos', { nome: 'profissional' })).status, 409);
+  assert.equal((await S('PATCH', `/api/admin/planos/${p.corpo.id}`, { preco_mensal: '299,90' })).status, 200);
+  assert.equal((await S('GET', '/api/admin/planos')).corpo.planos.find((x) => x.id === p.corpo.id).preco_mensal, 299.9);
+
+  // ficha e edição do escritório
+  let f = (await S('GET', `/api/admin/escritorios/${souza.id}`)).corpo;
+  assert.ok(f.usuarios.length >= 1);
+  assert.ok(f.numeros.processos > 0);
+  assert.ok(f.planos.some((x) => x.id === p.corpo.id));
+  const ed = await S('PATCH', `/api/admin/escritorios/${souza.id}`, { nome: 'Souza & Lima Advocacia', plano_id: p.corpo.id, nota_admin: 'Fechou no anual.', teste_ate: '2027-01-31' });
+  assert.equal(ed.status, 200, JSON.stringify(ed.corpo));
+  assert.equal((await S('PATCH', `/api/admin/escritorios/${souza.id}`, { plano_id: 999999 })).status, 400);
+  f = (await S('GET', `/api/admin/escritorios/${souza.id}`)).corpo;
+  assert.equal(f.conta.nome, 'Souza & Lima Advocacia');
+  assert.equal(f.conta.plano_id, p.corpo.id);
+  assert.equal(f.conta.situacao, 'teste');
+  assert.equal((await S('DELETE', `/api/admin/planos/${p.corpo.id}`, {})).status, 409); // tem escritório nele
+
+  // usuários: o único responsável não pode deixar de ser; o resto muda
+  const dono = f.usuarios.find((u) => u.papel === 'dono');
+  assert.equal((await S('PATCH', `/api/admin/escritorios/${souza.id}/usuarios/${dono.id}`, { papel: 'advogado' })).status, 409);
+  assert.equal((await S('PATCH', `/api/admin/escritorios/${souza.id}/usuarios/${dono.id}`, { nome: 'Ana Paula Souza', oab: 'MT 12345' })).status, 200);
+  assert.equal((await S('DELETE', `/api/admin/escritorios/${souza.id}/usuarios/${dono.id}/sessoes`, {})).status, 200);
+
+  // ajustes (JSON) do escritório
+  assert.equal((await S('PUT', `/api/admin/escritorios/${souza.id}/ajustes`, { dados: [1] })).status, 400);
+  assert.equal((await S('PUT', `/api/admin/escritorios/${souza.id}/ajustes`, { dados: { tema: 'escuro' } })).status, 200);
+  assert.equal((await S('GET', `/api/admin/escritorios/${souza.id}`)).corpo.ajustes.tema, 'escuro');
+
+  // funil: motivo de perda e plano de interesse
+  const lead = (await S('GET', '/api/admin/leads')).corpo.leads.find((l) => l.conta_id === souza.id);
+  assert.equal((await S('PATCH', `/api/admin/leads/${lead.id}`, { motivo_perda: 'Preço', plano_id: p.corpo.id })).status, 200);
+  assert.equal((await S('GET', `/api/admin/leads/${lead.id}`)).corpo.lead.plano_nome, 'Profissional');
+
+  // ajustes da plataforma: fechar o teste grátis vale na hora, sem reiniciar
+  const c = await S('PATCH', '/api/admin/config', { teste_gratis: false, teste_dias: 21 });
+  assert.equal(c.status, 200, JSON.stringify(c.corpo));
+  assert.deepEqual(c.corpo.config, { teste_gratis: false, teste_dias: 21, cadastro_aberto: false });
+  assert.equal((await sessao()('POST', '/api/auth/teste', { nome: 'Fulano', whatsapp: '(31) 99876-1111' })).status, 403);
+  assert.equal((await S('PATCH', '/api/admin/config', { teste_dias: 500 })).status, 400);
+  assert.equal((await S('PATCH', '/api/admin/config', { teste_gratis: true, teste_dias: 14 })).status, 200);
+
+  // registro: cada mudança com antes e depois; o escritório vê na auditoria dele
+  const reg = (await S('GET', `/api/admin/registro?conta=${souza.id}`)).corpo.registro;
+  for (const a of ['escritorio.editar', 'usuario.editar', 'usuario.encerrar_sessoes', 'ajustes.editar', 'lead.editar']) assert.ok(reg.some((r) => r.acao === a), a);
+  const nomeMudou = reg.find((r) => r.acao === 'escritorio.editar');
+  assert.equal(nomeMudou.antes.nome, 'Souza Advocacia');
+  assert.equal(nomeMudou.depois.nome, 'Souza & Lima Advocacia');
+  const todos = (await S('GET', '/api/admin/registro')).corpo.registro;
+  for (const a of ['plano.criar', 'plano.editar', 'config.editar']) assert.ok(todos.some((r) => r.acao === a), a);
+  await pglite.query("SELECT set_config('app.conta_id', $1, false)", [String(souza.id)]);
+  const aud = (await pglite.query("SELECT acao FROM auditoria WHERE acao LIKE 'admin.%'")).rows.map((r) => r.acao);
+  assert.ok(aud.includes('admin.escritorio.editar'));
+
+  // entrar no escritório como o responsável (suporte): abre a sessão normal do Rito
+  const e = await S('POST', `/api/admin/escritorios/${souza.id}/entrar`, {});
+  assert.equal(e.status, 200, JSON.stringify(e.corpo));
+  assert.equal(e.corpo.usuario, 'Ana Paula Souza');
+  assert.equal((await S('GET', '/api/eu')).status, 200);
+});
+
 test('painel geral: tirar o número de ADMIN_WHATSAPP derruba a sessão', async () => {
   const S = sessao();
   await entrarAdmin(S);

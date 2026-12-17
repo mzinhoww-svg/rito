@@ -118,7 +118,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--acao); outl
 .miolo { padding: 16px 16px calc(96px + var(--seguro-baixo)); max-width: 1280px; margin: 0 auto; outline: none; }
 
 .barra-baixo {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: grid; grid-template-columns: repeat(4, 1fr);
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: grid; grid-template-columns: repeat(5, 1fr);
   background: var(--superficie); border-top: 1px solid var(--linha); padding-bottom: var(--seguro-baixo);
 }
 .barra-baixo .aba {
@@ -250,6 +250,38 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--acao); outl
 }
 
 /* ---------- telas maiores ---------- */
+/* ajustes, ficha do escritório, registro */
+.cab-secao { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 28px 0 6px; }
+.bloco { background: var(--superficie); border: 1px solid var(--linha); border-radius: 12px; padding: 16px; }
+.troca { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
+.troca input[type="checkbox"] { width: 24px; height: 24px; min-height: 24px; padding: 0; flex: none; margin: 2px 0 0; accent-color: var(--acao); }
+.troca span { display: grid; gap: 2px; font-size: 15px; }
+.troca small { color: var(--tinta-2); font-size: 14px; }
+.folha-baixo.larga { max-width: 720px; }
+.secao-ficha { display: grid; gap: 12px; padding-top: 14px; border-top: 1px solid var(--linha); }
+.secao-ficha > h3 { margin: 0; font-family: var(--f-titulo); font-size: 20px; font-weight: 600; }
+.linha-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.usuario { border: 1px solid var(--linha); border-radius: var(--raio-c); background: var(--fundo); }
+.usuario > summary { list-style: none; cursor: pointer; padding: 12px; display: flex; justify-content: space-between; gap: 10px; align-items: center; min-height: 48px; }
+.usuario > summary::-webkit-details-marker { display: none; }
+.usuario > summary::after { content: "▾"; color: var(--tinta-3); }
+.usuario[open] > summary::after { content: "▴"; }
+.usuario .u-nome { font-weight: 700; overflow-wrap: anywhere; }
+.usuario .u-sub { font-size: 14px; color: var(--tinta-2); }
+.usuario .form { padding: 0 12px 12px; }
+.avancado > summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+.json { font-family: var(--f-mono); font-size: 14px; min-height: 180px; }
+.registro { list-style: none; margin: 0; padding: 0; }
+.registro > li { padding: 12px 0; border-top: 1px solid var(--linha); font-size: 15px; }
+.registro time { display: block; font-size: 12px; color: var(--tinta-3); margin-bottom: 2px; }
+.registro .alvo { color: var(--tinta-2); }
+.mudancas { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 3px; font-size: 14px; color: var(--tinta-2); }
+.mudancas b { color: var(--tinta-1); font-weight: 600; }
+.mudancas s { color: var(--tinta-3); }
+.limite { font-size: 12px; color: var(--tinta-3); display: block; }
+.limite.estourou { color: var(--perigo); font-weight: 700; }
+.plano-item .preco { font-family: var(--f-mono); font-weight: 500; white-space: nowrap; }
+
 @media (max-width: 380px) { .seg button { font-size: 13px; } .titulo { font-size: 29px; } }
 @media (min-width: 640px) {
   .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -279,3 +311,9 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--acao); outl
   .raia-topo span { font-family: var(--f-mono); font-size: 13px; color: var(--tinta-3); }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+.numeros.quatro { grid-template-columns: repeat(4, 1fr); }
+.link-nome { border: 0; background: none; padding: 0; text-align: left; cursor: pointer; color: var(--tinta-1); }
+.link-nome:hover { text-decoration: underline; text-underline-offset: 3px; }
+.faixa { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; padding: 10px 12px; margin: 0 0 12px;
+  border: 1px solid var(--linha); border-radius: var(--raio-c); background: var(--superficie); font-size: 15px; }
+.faixa.desligado { background: var(--alerta-suave); border-color: #e9cf9f; }

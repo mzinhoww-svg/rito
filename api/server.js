@@ -41,7 +41,7 @@ import { rotasLgpd } from './src/rotas-lgpd.js';
 import { rotasConexoes } from './src/rotas-conexoes.js';
 import { rotaWebhookWhatsapp } from './src/webhook-whatsapp.js';
 import { rotaWebhookAcesso } from './src/acesso-whatsapp.js';
-import { rotasAdmin } from './src/admin-geral.js';
+import { rotasAdmin, carregarConfigAdmin } from './src/admin-geral.js';
 import { rotaWebhookMeta, rotasMeta } from './src/meta.js';
 import { rotasCerebro } from './src/cerebro.js';
 import { rotasAutos } from './src/autos.js';
@@ -417,6 +417,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const aplicadas = await migrar(path.join(PASTA, 'migracoes'));
   if (aplicadas.length) console.log('Migrações aplicadas:', aplicadas.join(', '));
   await conferirPapelDaAplicacao(); // recusa subir se a aplicação passaria por cima da RLS
+  // teste grátis, dias de teste e cadastro mudados no painel geral valem por cima das variáveis de ambiente
+  await carregarConfigAdmin().catch((e) => console.error('[admin] ajustes da plataforma:', e.message));
   const porta = Number(process.env.PORT) || 3000;
   const servidor = criarServidor().listen(porta, process.env.HOST || '127.0.0.1', () => console.log(`Rito API em http://${process.env.HOST || '127.0.0.1'}:${porta}`));
   // desligamento limpo (deploy/restart): para de aceitar conexões, deixa as requisições em andamento terminarem
