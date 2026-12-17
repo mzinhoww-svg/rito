@@ -40,6 +40,7 @@ import { rotasAuditoria, registrarAuditoria } from './src/auditoria.js';
 import { rotasLgpd } from './src/rotas-lgpd.js';
 import { rotasConexoes } from './src/rotas-conexoes.js';
 import { rotaWebhookWhatsapp } from './src/webhook-whatsapp.js';
+import { rotaWebhookAcesso } from './src/acesso-whatsapp.js';
 import { rotaWebhookMeta, rotasMeta } from './src/meta.js';
 import { rotasCerebro } from './src/cerebro.js';
 import { rotasAutos } from './src/autos.js';
@@ -201,6 +202,8 @@ export async function tratar(req, res) {
     }
     // mensagens do WhatsApp vindas da Meta ou do gateway (sem login; token na URL e, na Meta, assinatura do corpo cru)
     if (await rotaWebhookWhatsapp(req, res, caminho, url)) return;
+    // teste grátis e login pelo WhatsApp: o wa-gateway avisa quem mandou o código (token na URL, assinatura opcional)
+    if (await rotaWebhookAcesso(req, res, caminho, url, lerCruLimitado, enviar)) return;
     // Lead Ads e Direct do Instagram vindos da Meta (sem login; token na URL e assinatura do corpo cru com o App Secret)
     if (await rotaWebhookMeta(req, res, caminho, url)) return;
     // site do escritório (a landing): textos e fotos, só leitura e públicos por natureza
@@ -372,6 +375,13 @@ export async function tratar(req, res) {
     console.error(`${req.method} ${caminho}:`, e);
     if (!res.headersSent) enviar(res, e.status || 500, { erro: e.status === 503 ? e.message : 'Erro interno. Tente de novo.' });
   }
+}
+
+async function lerCruLimitado(req, limite = 64 * 1024) {
+  const partes = [];
+  let n = 0;
+  for await (const p of req) { n += p.length; if (n > limite) { req.destroy(); throw new ErroHttp(413, 'Conteúdo grande demais.'); } partes.push(p); }
+  return Buffer.concat(partes);
 }
 
 export function criarServidor() {
