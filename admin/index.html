@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#f4f1ea">
+  <meta name="color-scheme" content="light">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Rito Admin">
+  <title>Painel geral · Rito</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="fontes/jakarta.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fontes/fraunces.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+  <a class="pular" href="#miolo">Pular para o conteúdo</a>
+
+  <!-- entrar -->
+  <main id="tela-entrar" class="entrar" hidden>
+    <div class="entrar-folha">
+      <p class="sobrelinha">Rito · revenda</p>
+      <h1 class="titulo">Painel geral<span class="ponto">.</span></h1>
+      <p class="sub">Escritórios, testes grátis e vendas num lugar só. Só o número de admin entra.</p>
+
+      <form id="form-numero" class="form" novalidate>
+        <label class="campo">
+          <span class="rotulo">Seu WhatsApp</span>
+          <input id="num" name="whatsapp" type="tel" inputmode="tel" autocomplete="tel" placeholder="(65) 99999-9999" required>
+        </label>
+        <button class="botao primario grande" type="submit">Receber código</button>
+      </form>
+
+      <form id="form-codigo" class="form" novalidate hidden>
+        <ol class="passos">
+          <li><span class="n">1</span><div>Toque no botão e envie a mensagem que já vem pronta no WhatsApp.
+            <a id="abrir-wa" class="botao wa grande" href="#" target="_blank" rel="noopener">Abrir o WhatsApp</a>
+            <small class="mudo">Código da mensagem: <b id="codigo-wa" class="mono"></b></small></div></li>
+          <li><span class="n">2</span><div>Em segundos chega a resposta com 6 números. Digite aqui:
+            <input id="otp" name="codigo" class="otp mono" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000 000" required></div></li>
+        </ol>
+        <button class="botao primario grande" type="submit">Entrar</button>
+        <button id="trocar-numero" class="botao link" type="button">Usar outro número</button>
+      </form>
+
+      <form id="form-senha" class="form" novalidate hidden>
+        <label class="campo"><span class="rotulo">Seu WhatsApp</span>
+          <input id="num-senha" type="tel" inputmode="tel" autocomplete="username" required></label>
+        <label class="campo"><span class="rotulo">Senha reserva</span>
+          <input id="senha" type="password" autocomplete="current-password" required></label>
+        <button class="botao primario grande" type="submit">Entrar com senha</button>
+        <button id="voltar-wa" class="botao link" type="button">Voltar para o código no WhatsApp</button>
+      </form>
+      <button id="usar-senha" class="botao link pequeno" type="button">WhatsApp fora do ar? Entrar com a senha reserva</button>
+      <p id="erro-entrar" class="aviso erro" role="alert" hidden></p>
+    </div>
+  </main>
+
+  <!-- painel -->
+  <div id="tela-app" class="app" hidden>
+    <header class="topo">
+      <div class="marca"><span class="selo" aria-hidden="true">R</span><span>Rito <b>Admin</b></span></div>
+      <nav class="abas" aria-label="Seções">
+        <button class="aba" data-aba="visao" aria-current="page">Visão geral</button>
+        <button class="aba" data-aba="funil">Funil</button>
+        <button class="aba" data-aba="testes">Testes grátis</button>
+        <button class="aba" data-aba="escritorios">Escritórios</button>
+      </nav>
+      <button id="sair" class="botao fantasma pequeno" type="button">Sair</button>
+    </header>
+
+    <main id="miolo" class="miolo" tabindex="-1">
+      <!-- visão geral -->
+      <section id="aba-visao" class="secao">
+        <div class="moldura">
+          <p class="sobrelinha">Hoje</p>
+          <h1 class="titulo">Visão geral<span class="ponto">.</span></h1>
+          <p class="sub" id="visao-sub">Como estão as vendas e os testes.</p>
+        </div>
+        <div class="kpis" id="kpis"></div>
+        <h2 class="h2">Página A × página B</h2>
+        <p class="mudo">Pedidos de teste grátis de cada página de vendas. Confirmado = mandou o código no WhatsApp e ganhou o escritório.</p>
+        <div class="tabela-ab" id="ab"></div>
+        <h2 class="h2">Funil</h2>
+        <div class="barras" id="barras-funil"></div>
+      </section>
+
+      <!-- funil -->
+      <section id="aba-funil" class="secao" hidden>
+        <div class="moldura com-acao">
+          <div>
+            <p class="sobrelinha">Vendas</p>
+            <h1 class="titulo">Funil<span class="ponto">.</span></h1>
+            <p class="sub">Cada teste grátis vira um card. Mova pelas etapas até virar cliente.</p>
+          </div>
+          <button id="novo-lead" class="botao primario" type="button">+ Lead</button>
+        </div>
+        <div class="busca"><input id="busca-funil" type="search" placeholder="Buscar nome, escritório ou número" aria-label="Buscar no funil"></div>
+        <div class="etapas" id="etapas" role="tablist" aria-label="Etapas"></div>
+        <div class="quadro" id="quadro"></div>
+      </section>
+
+      <!-- testes -->
+      <section id="aba-testes" class="secao" hidden>
+        <div class="moldura">
+          <p class="sobrelinha">Páginas de vendas</p>
+          <h1 class="titulo">Testes grátis<span class="ponto">.</span></h1>
+          <p class="sub">Quem pediu o teste em <span class="nowrap">/conheca/ (A)</span> e <span class="nowrap">/conheca-b/ (B)</span>.</p>
+        </div>
+        <div class="filtros" id="filtros-testes" role="group" aria-label="Filtrar testes">
+          <button class="chip" data-f="todos" aria-pressed="true">Todos</button>
+          <button class="chip" data-f="a" aria-pressed="false">Página A</button>
+          <button class="chip" data-f="b" aria-pressed="false">Página B</button>
+          <button class="chip" data-f="teste" aria-pressed="false">Em teste</button>
+          <button class="chip" data-f="pendente" aria-pressed="false">Pendentes</button>
+          <button class="chip" data-f="vencido" aria-pressed="false">Vencidos</button>
+        </div>
+        <ul class="lista" id="lista-testes"></ul>
+      </section>
+
+      <!-- escritórios -->
+      <section id="aba-escritorios" class="secao" hidden>
+        <div class="moldura">
+          <p class="sobrelinha">Clientes do Rito</p>
+          <h1 class="titulo">Escritórios<span class="ponto">.</span></h1>
+          <p class="sub">Todos os escritórios desta instalação, com o teste, o uso e as ações.</p>
+        </div>
+        <div class="busca"><input id="busca-esc" type="search" placeholder="Buscar escritório, dono ou número" aria-label="Buscar escritório"></div>
+        <ul class="lista" id="lista-esc"></ul>
+      </section>
+    </main>
+
+    <nav class="barra-baixo" aria-label="Seções">
+      <button class="aba" data-aba="visao" aria-current="page"><span class="ic" aria-hidden="true">◎</span>Visão</button>
+      <button class="aba" data-aba="funil"><span class="ic" aria-hidden="true">▤</span>Funil</button>
+      <button class="aba" data-aba="testes"><span class="ic" aria-hidden="true">◇</span>Testes</button>
+      <button class="aba" data-aba="escritorios"><span class="ic" aria-hidden="true">▦</span>Escritórios</button>
+    </nav>
+  </div>
+
+  <!-- ficha do lead -->
+  <dialog id="ficha" class="folha-baixo" aria-labelledby="ficha-nome">
+    <form method="dialog" class="ficha-topo">
+      <div>
+        <p class="sobrelinha" id="ficha-esc"></p>
+        <h2 class="h2 sem-margem" id="ficha-nome"></h2>
+      </div>
+      <button class="botao fantasma icone" value="fechar" aria-label="Fechar">✕</button>
+    </form>
+    <div class="ficha-corpo" id="ficha-corpo"></div>
+  </dialog>
+
+  <!-- novo lead -->
+  <dialog id="dlg-novo" class="folha-baixo" aria-labelledby="novo-titulo">
+    <form method="dialog" class="ficha-topo">
+      <h2 class="h2 sem-margem" id="novo-titulo">Novo lead</h2>
+      <button class="botao fantasma icone" value="fechar" aria-label="Fechar">✕</button>
+    </form>
+    <form id="form-novo" class="ficha-corpo form" novalidate>
+      <label class="campo"><span class="rotulo">Nome</span><input name="nome" required maxlength="120" autocomplete="off"></label>
+      <label class="campo"><span class="rotulo">Escritório</span><input name="escritorio" maxlength="120" autocomplete="off"></label>
+      <label class="campo"><span class="rotulo">WhatsApp</span><input name="whatsapp" type="tel" inputmode="tel" autocomplete="off" placeholder="(65) 99999-9999"></label>
+      <button class="botao primario grande" type="submit">Criar lead</button>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <script src="painel.js" defer></script>
+</body>
+</html>
