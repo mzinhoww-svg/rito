@@ -185,6 +185,17 @@ test('painel geral: entra, vê escritórios, testes A/B e mexe no funil', async 
   assert.equal((await S('GET', '/api/admin/resumo')).status, 401);
 });
 
+test('painel geral: código de outro pedido do mesmo número (pediu duas vezes) também entra', async () => {
+  const S = sessao();
+  const c1 = await S('POST', '/api/admin/codigo', { whatsapp: '65996227110' }); // no computador
+  const c2 = await S('POST', '/api/admin/codigo', { whatsapp: '65996227110' }); // de novo, no celular
+  const g2 = pedidosGateway.at(-1);
+  await webhook(confirmado(g2.subjectId, '5565996227110')); // mandou só a mensagem do segundo
+  assert.equal((await S('POST', '/api/admin/entrar', { pedido: c1.corpo.pedido, codigo: '000001' })).status, 401);
+  assert.equal((await S('POST', '/api/admin/entrar', { pedido: c1.corpo.pedido, codigo: otpDe(g2) })).status, 200);
+  assert.equal((await sessao()('POST', '/api/admin/entrar', { pedido: c2.corpo.pedido, codigo: otpDe(g2) })).status, 401); // uma vez só
+});
+
 test('painel geral: senha reserva só com número de admin', async () => {
   assert.equal((await sessao()('POST', '/api/admin/senha', { whatsapp: '11987654321', senha: 'senha-reserva-do-admin-123' })).status, 401);
   assert.equal((await sessao()('POST', '/api/admin/senha', { whatsapp: '65996227110', senha: 'errada-errada-errada-1' })).status, 401);

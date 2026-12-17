@@ -188,13 +188,17 @@ export async function rotasAdmin(req, res, caminho, corpo, url) {
     if (!p || p.tipo !== 'admin' || p.usado_em || new Date(p.expira_em) < new Date()) falha(401, 'Código vencido. Peça outro.');
     if (p.tentativas >= 5) falha(429, 'Muitas tentativas com este código. Peça outro.');
     await banco().query('UPDATE acessos_whatsapp SET tentativas = tentativas + 1 WHERE id = $1', [p.id]);
-    if (!p.confirmado_em) falha(409, 'Envie a mensagem no WhatsApp primeiro: o código chega na resposta.');
-    const otpOk = otp.length === 6 && crypto.timingSafeEqual(Buffer.from(sha(`${p.id}:${otp}`)), Buffer.from(p.otp_hash || ''.padEnd(64, '0')));
-    if (!otpOk || p.whatsapp_confirmado !== p.whatsapp || !ehAdmin(p.whatsapp)
-      || new Date(p.confirmado_em) < new Date(Date.now() - MIN_OTP * 60000)) falha(401, 'Código incorreto ou vencido.');
-    const r = await banco().query('UPDATE acessos_whatsapp SET usado_em = now() WHERE id = $1 AND usado_em IS NULL RETURNING id', [p.id]);
+    // o código pode ter vindo de outro pedido do mesmo número (pediu no computador e de novo no celular, e mandou a
+    // mensagem do segundo): vale qualquer pedido de admin desse número já confirmado por ele nos últimos minutos
+    const candidatos = otp.length === 6 ? (await banco().query(`SELECT * FROM acessos_whatsapp WHERE tipo = 'admin' AND whatsapp = $1
+      AND usado_em IS NULL AND expira_em > now() AND whatsapp_confirmado = whatsapp AND confirmado_em > now() - make_interval(mins => $2)
+      ORDER BY confirmado_em DESC LIMIT 5`, [p.whatsapp, MIN_OTP])).rows : [];
+    const ok = candidatos.find((c) => crypto.timingSafeEqual(Buffer.from(sha(`${c.id}:${otp}`)), Buffer.from(c.otp_hash || ''.padEnd(64, '0'))));
+    if (!ok && !candidatos.length && !p.confirmado_em) falha(409, 'Envie a mensagem no WhatsApp primeiro: o código chega na resposta.');
+    if (!ok || !ehAdmin(ok.whatsapp)) falha(401, 'Código incorreto ou vencido.');
+    const r = await banco().query('UPDATE acessos_whatsapp SET usado_em = now() WHERE id = $1 AND usado_em IS NULL RETURNING id', [ok.id]);
     if (!r.rowCount) falha(401, 'Código já usado. Peça outro.');
-    return [200, await criarSessaoAdmin(res, req, p.whatsapp)];
+    return [200, await criarSessaoAdmin(res, req, ok.whatsapp)];
   }
   // porta reserva (WhatsApp fora do ar): número de admin + ADMIN_SENHA
   if (caminho === '/api/admin/senha' && req.method === 'POST') {
