@@ -41,7 +41,7 @@ import { rotasLgpd } from './src/rotas-lgpd.js';
 import { rotasConexoes } from './src/rotas-conexoes.js';
 import { rotaWebhookWhatsapp } from './src/webhook-whatsapp.js';
 import { rotaWebhookAcesso } from './src/acesso-whatsapp.js';
-import { rotasAdmin, carregarConfigAdmin } from './src/admin-geral.js';
+import { rotasAdmin, carregarConfigAdmin, rotaWebhookPagamento } from './src/admin-geral.js';
 import { modulosDesligados } from './src/plataforma.js';
 import { moduloDaRota } from './src/cargos.js';
 import { rotaWebhookMeta, rotasMeta } from './src/meta.js';
@@ -207,6 +207,8 @@ export async function tratar(req, res) {
     if (await rotaWebhookWhatsapp(req, res, caminho, url)) return;
     // teste grátis e login pelo WhatsApp: o wa-gateway avisa quem mandou o código (token na URL, assinatura opcional)
     if (await rotaWebhookAcesso(req, res, caminho, url, lerCruLimitado, enviar)) return;
+    // mensalidade do Rito paga online: o Asaas ou o Stripe avisa (token ou assinatura; desligado sem as variáveis)
+    if (await rotaWebhookPagamento(req, res, caminho, lerCruLimitado, enviar)) return;
     // Lead Ads e Direct do Instagram vindos da Meta (sem login; token na URL e assinatura do corpo cru com o App Secret)
     if (await rotaWebhookMeta(req, res, caminho, url)) return;
     // site do escritório (a landing): textos e fotos, só leitura e públicos por natureza

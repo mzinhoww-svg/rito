@@ -377,6 +377,9 @@
   // ---------- mensagens prontas do WhatsApp ----------
   let pixCache = null;
   const linhaPix = () => (pixCache?.chave ? ` Pix: ${pixCache.chave}${pixCache.nome ? ` (${pixCache.nome})` : ''}.` : '');
+  // com link de pagamento (Asaas ou Stripe), o link vai no lugar do Pix
+  const comoPagar = (a) => (a.link ? ` Para pagar: ${a.link}` : linhaPix());
+  let pagamentoCfg = null;
   const mesBR = (ref) => { const [a, m] = String(ref).split('-'); return `${m}/${a}`; };
   const reais2 = (n) => (Number(n) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   const dataLonga = (d) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString('pt-BR') : '');
@@ -387,8 +390,8 @@
     if (a.tipo === 'teste_vencendo') return `${oi} Seu teste grátis${a.escritorio ? ` do ${a.escritorio}` : ''} termina em ${a.dias} dia${a.dias === 1 ? '' : 's'}. Quer ajuda para escolher o plano e continuar sem perder nada do que já cadastrou?`;
     if (a.tipo === 'teste_vencido') return `${oi} Seu teste grátis terminou, mas tudo o que você cadastrou continua guardado. Quer continuar usando? Eu libero agora.`;
     if (a.tipo === 'parado') return `${oi} Vi que faz alguns dias que ninguém${a.escritorio ? ` do ${a.escritorio}` : ''} entra no Rito. Ficou alguma dúvida? Posso te mostrar em 10 minutos como tirar mais proveito.`;
-    if (a.tipo === 'cobranca_atrasada') return `${oi} A mensalidade de ${mesBR(a.referencia)} (${reais2(a.valor)}) venceu em ${dataLonga(a.vencimento)}.${linhaPix()} Se já pagou, me mande o comprovante, por favor.`;
-    return `${oi} Lembrete da mensalidade de ${mesBR(a.referencia)}: ${reais2(a.valor)}, vence em ${dataLonga(a.vencimento)}.${linhaPix()} Obrigado!`;
+    if (a.tipo === 'cobranca_atrasada') return `${oi} A mensalidade de ${mesBR(a.referencia)} (${reais2(a.valor)}) venceu em ${dataLonga(a.vencimento)}.${comoPagar(a)} Se já pagou, me mande o comprovante, por favor.`;
+    return `${oi} Lembrete da mensalidade de ${mesBR(a.referencia)}: ${reais2(a.valor)}, vence em ${dataLonga(a.vencimento)}.${comoPagar(a)} Obrigado!`;
   }
 
   // ---------- avisar hoje ----------
@@ -429,19 +432,26 @@
       : b.situacao === 'cancelado' ? '<span class="selo-s">Cancelada</span>'
         : b.atrasada ? `<span class="selo-s atrasado">Atrasada ${b.dias_atraso} dia${b.dias_atraso === 1 ? '' : 's'}</span>` : `<span class="selo-s vencendo">Vence ${dataBR(b.vencimento)}</span>`;
     const msg = b.situacao === 'pendente' && b.dono_whatsapp
-      ? linkWa(b.dono_whatsapp, mensagem({ tipo: b.atrasada ? 'cobranca_atrasada' : 'cobranca', pessoa: b.dono_nome, referencia: b.referencia, valor: b.total, vencimento: b.vencimento })) : null;
+      ? linkWa(b.dono_whatsapp, mensagem({ tipo: b.atrasada ? 'cobranca_atrasada' : 'cobranca', pessoa: b.dono_nome, referencia: b.referencia, valor: b.total, vencimento: b.vencimento, link: b.link_pagamento })) : null;
     return `<li class="item"><div class="item-cab"><div>${comNome ? `<button class="item-nome link-nome" type="button" data-ficha-esc="${b.conta_id}">${esc(b.conta_nome)}</button>` : `<div class="item-nome">${mesBR(b.referencia)}</div>`}
         <div class="item-sub">${comNome ? `${mesBR(b.referencia)} · ` : ''}vence ${dataLonga(b.vencimento)}${b.desconto ? ` · desconto ${reais2(b.desconto)}` : ''}</div></div>
         <span class="preco">${reais2(b.total)}</span></div>
       <div class="item-selos">${sel}${b.suspenso_por === 'cobranca' ? '<span class="selo-s suspenso">Escritório suspenso</span>' : ''}${b.avisado_em ? `<span class="selo-s">Avisado ${quando(b.avisado_em)}</span>` : ''}</div>
       <div class="acoes">${b.situacao !== 'pago' ? `<button class="botao pequeno primario" data-pagar="${b.id}">Marcar paga</button>` : `<button class="botao pequeno" data-cob="${b.id}" data-sit="pendente">Desfazer</button>`}
         ${msg ? `<a class="wa-mini" href="${esc(msg)}" target="_blank" rel="noopener" data-cob-aviso="${b.id}">Cobrar no WhatsApp</a>` : ''}
-        ${b.situacao === 'pendente' ? `<button class="botao pequeno perigo" data-cob="${b.id}" data-sit="cancelado">Cancelar</button>` : ''}</div></li>`;
+        ${b.situacao === 'pendente' && pagamentoCfg?.ativo ? (b.link_pagamento
+          ? `<a class="botao pequeno" href="${esc(b.link_pagamento)}" target="_blank" rel="noopener">Abrir link</a><button class="botao pequeno" data-copiar="${esc(b.link_pagamento)}">Copiar link</button>`
+          : `<button class="botao pequeno" data-link="${b.id}">Gerar link de pagamento</button>`) : ''}
+        ${b.situacao === 'pendente' ? `<button class="botao pequeno perigo" data-cob="${b.id}" data-sit="cancelado">Cancelar</button>` : ''}</div>
+      ${b.link_erro ? `<p class="erro-link">Link não gerado: ${esc(b.link_erro)}</p>` : ''}</li>`;
   }
   function ligarCobrancas(raiz, depois) {
     raiz.addEventListener('click', async (e) => {
       const pg = e.target.closest('[data-pagar]'); const cb = e.target.closest('[data-cob]'); const av = e.target.closest('[data-cob-aviso]');
+      const lk = e.target.closest('[data-link]'); const cp = e.target.closest('[data-copiar]');
       try {
+        if (cp) { await navigator.clipboard.writeText(cp.dataset.copiar); toast('Link copiado.'); return; }
+        if (lk) { lk.disabled = true; await api('POST', `cobrancas/${lk.dataset.link}/link`, {}); toast('Link de pagamento criado.'); depois(); return; }
         if (pg) {
           const forma = prompt('Como pagou? (Pix, boleto, cartão, dinheiro)', 'Pix');
           if (forma === null) return;
@@ -457,7 +467,7 @@
   }
   async function carregarCobranca() {
     const [r, cp] = await Promise.all([api('GET', 'cobrancas'), api('GET', 'cupons')]);
-    cobCache = r.cobrancas; pixCache = r.pix;
+    cobCache = r.cobrancas; pixCache = r.pix; pagamentoCfg = r.pagamento;
     const fg = $('#form-gerar'); if (!fg.referencia.value) fg.referencia.value = hoje().slice(0, 7);
     const atras = cobCache.filter((b) => b.atrasada);
     $('#cob-sub').textContent = atras.length ? `${atras.length} atrasada${atras.length === 1 ? '' : 's'}: ${reais2(atras.reduce((t, b) => t + b.total, 0))}.` : 'Mensalidade de cada escritório pagante, quem pagou e quem atrasou.';
@@ -485,7 +495,7 @@
     e.preventDefault();
     const ref = e.target.referencia.value;
     if (!confirm(`Gerar as mensalidades de ${mesBR(ref)} para todos os escritórios pagantes?`)) return;
-    try { const r = await api('POST', 'cobrancas/gerar', { referencia: ref }); toast(r.criadas ? `${r.criadas} mensalidade${r.criadas === 1 ? '' : 's'} criada${r.criadas === 1 ? '' : 's'}.` : 'Nenhuma nova: todos já têm a deste mês (ou ninguém é pagante com valor).'); carregarCobranca(); } catch (err) { toast(err.message); }
+    try { const r = await api('POST', 'cobrancas/gerar', { referencia: ref }); toast(r.criadas ? `${r.criadas} mensalidade${r.criadas === 1 ? '' : 's'} criada${r.criadas === 1 ? '' : 's'}${pagamentoCfg?.ativo ? `, ${r.links} com link de pagamento` : ''}.` : 'Nenhuma nova: todos já têm a deste mês (ou ninguém é pagante com valor).'); carregarCobranca(); } catch (err) { toast(err.message); }
   });
 
   // ---------- cupons ----------
@@ -537,12 +547,12 @@
     'ajustes.editar': 'Mudou os ajustes avançados', 'lead.editar': 'Editou um lead', 'lead.criar': 'Criou um lead', 'lead.apagar': 'Apagou um lead',
     'lead.nota': 'Escreveu nota num lead', 'plano.criar': 'Criou um plano', 'plano.editar': 'Editou um plano', 'plano.apagar': 'Apagou um plano',
     'config.editar': 'Mudou os ajustes da plataforma', 'cupom.criar': 'Criou um cupom', 'cupom.editar': 'Editou um cupom',
-    'cobranca.gerar': 'Gerou as mensalidades', 'cobranca.criar': 'Criou uma cobrança', 'cobranca.editar': 'Editou uma cobrança',
+    'cobranca.gerar': 'Gerou as mensalidades', 'cobranca.criar': 'Criou uma cobrança', 'cobranca.editar': 'Editou uma cobrança', 'cobranca.link': 'Criou link de pagamento', 'cobranca.link_cancelar': 'Cancelou link de pagamento', 'cobranca.paga_online': 'Mensalidade paga online',
     'aviso.whatsapp': 'Avisou pelo WhatsApp', 'escritorio.apagar': 'Apagou o escritório (LGPD)', 'exportar.leads': 'Baixou a planilha de leads',
     'exportar.escritorios': 'Baixou a planilha de escritórios', 'exportar.cobrancas': 'Baixou a planilha de cobranças',
   };
   const CAMPOS = {
-    nome: 'Nome', ativo: 'Ativo', teste_ate: 'Teste até', plano_id: 'Plano', valor_mensal: 'Valor mensal', nota_admin: 'Nota interna', email: 'E-mail',
+    nome: 'Nome', ativo: 'Ativo', teste_ate: 'Teste até', plano_id: 'Plano', valor_mensal: 'Valor mensal', nota_admin: 'Nota interna', documento: 'CPF/CNPJ', email: 'E-mail',
     papel: 'Papel', oab: 'OAB', telefone: 'Telefone', whatsapp: 'WhatsApp', etapa: 'Etapa', escritorio: 'Escritório', proximo_contato: 'Próximo contato',
     motivo_perda: 'Motivo da perda', preco_mensal: 'Preço', limite_usuarios: 'Máx. usuários', limite_processos: 'Máx. processos', descricao: 'Descrição',
     ordem: 'Ordem', teste_gratis: 'Teste grátis aberto', teste_dias: 'Dias de teste', cadastro_aberto: 'Cadastro aberto', sessoes_encerradas: 'Sessões encerradas',
@@ -626,6 +636,7 @@
           <label class="campo"><span class="rotulo">Plano</span><select name="plano_id"><option value="">Sem plano</option>${f.planos.map((p) => `<option value="${p.id}" ${p.id === c.plano_id ? 'selected' : ''}>${esc(p.nome)}${p.ativo ? '' : ' (fora de venda)'}</option>`).join('')}</select></label>
           <label class="campo"><span class="rotulo">Valor (R$/mês)</span><input name="valor_mensal" inputmode="decimal" placeholder="${pl ? `do plano: ${pl.preco_mensal}` : 'ex.: 197'}" value="${c.valor_mensal ?? ''}"></label>
         </div>
+        <label class="campo"><span class="rotulo">CPF ou CNPJ (para cobrança online)</span><input name="documento" inputmode="numeric" maxlength="18" placeholder="só números" value="${esc(c.documento || '')}"></label>
         <div class="dupla">
           <label class="campo"><span class="rotulo">Teste até</span><input name="teste_ate" type="date" value="${esc(testeAte)}"></label>
           <div class="campo"><span class="rotulo">&nbsp;</span><button class="botao" type="button" id="fe-pagante">${c.teste_ate ? 'Virou pagante' : 'Já é pagante'}</button></div>
@@ -695,7 +706,7 @@
     $('#fe-dados').addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const d = new FormData(ev.target);
-      const corpo = { nome: d.get('nome'), plano_id: d.get('plano_id') || null, valor_mensal: d.get('valor_mensal'), ativo: d.get('ativo') === 'on', nota_admin: d.get('nota_admin'), cupom_id: d.get('cupom_id') || null,
+      const corpo = { nome: d.get('nome'), plano_id: d.get('plano_id') || null, valor_mensal: d.get('valor_mensal'), ativo: d.get('ativo') === 'on', nota_admin: d.get('nota_admin'), cupom_id: d.get('cupom_id') || null, documento: d.get('documento'),
         modulos_desligados: $$('#fe-dados input[name=mod]:checked:not(:disabled)').map((x) => x.value) };
       // a data só vai se mudou (senão cada salvamento empurraria o fim do teste para o fim do dia)
       if ((d.get('teste_ate') || '') !== testeAte) corpo.teste_ate = d.get('teste_ate') || null;
@@ -749,6 +760,15 @@
     fa.texto.value = av.texto || ''; fa.publico.value = av.publico || 'todos'; fa.tipo.value = av.tipo || 'info'; fa.ate.value = av.ate || '';
     const fb = $('#form-cobcfg');
     for (const k of ['dia_vencimento', 'suspender_apos_dias', 'pix_chave', 'pix_nome', 'dias_parado']) fb[k].value = cfg.config[k] ?? '';
+    pagamentoCfg = cfg.pagamento;
+    const pg = cfg.pagamento || {};
+    const nomeProv = { asaas: 'Asaas', stripe: 'Stripe' }[pg.provedor] || '';
+    $('#pagamento-status').innerHTML = !pg.provedor
+      ? '<p><span class="selo-s">Desligada</span></p><p class="mudo">Hoje a cobrança é manual: Pix na mensagem e "Marcar paga". Para ligar o Stripe ou o Asaas, coloque as variáveis no servidor (veja abaixo) e reinicie.</p><p class="mudo mono pequeno">PAGAMENTO_PROVEDOR=stripe · STRIPE_SECRET_KEY · STRIPE_WEBHOOK_SECRET<br>ou PAGAMENTO_PROVEDOR=asaas · ASAAS_API_KEY · ASAAS_AMBIENTE · ASAAS_WEBHOOK_TOKEN</p>'
+      : `<p><span class="selo-s ${pg.ativo ? 'cliente' : 'atrasado'}">${esc(nomeProv)} ${pg.ativo ? 'ligado' : 'incompleto'}</span> <span class="selo-s">${pg.ambiente === 'producao' ? 'Produção (cobra de verdade)' : 'Modo teste'}</span></p>
+        ${pg.faltando?.length ? `<p class="mudo">Falta no servidor: ${esc(pg.faltando.join(', '))}.</p>` : ''}
+        ${pg.webhook_url ? `<p class="mudo">Endereço do webhook para cadastrar no ${esc(nomeProv)}:</p><p class="mono pequeno quebra">${esc(pg.webhook_url)}</p>` : ''}
+        <p class="mudo">Cada mensalidade ganha um link de pagamento. Quando o ${esc(nomeProv)} avisa que foi pago, a mensalidade é baixada sozinha e o escritório suspenso volta.</p>`;
     const fc = $('#form-config');
     fc.teste_gratis.checked = cfg.config.teste_gratis; fc.teste_dias.value = cfg.config.teste_dias; fc.cadastro_aberto.checked = cfg.config.cadastro_aberto;
     $('#registro-qtd').textContent = reg.registro.length ? `${reg.registro.length} mudança${reg.registro.length === 1 ? '' : 's'}` : '';

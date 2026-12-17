@@ -339,6 +339,8 @@ test('painel geral: limites e módulos do plano, aviso, cupons, cobranças, avis
   assert.equal((await S('GET', '/api/chat/mensagens')).status, 403);
   assert.match((await S('GET', '/api/whatsapp/conversas')).corpo.erro, /plano/);
 
+  await cobrancaOnline(S, souza.id);
+
   // apagar por completo: pede o nome exato; some tudo, fica só o registro
   assert.equal((await S('DELETE', `/api/admin/escritorios/${souza.id}`, { confirmar: 'outro nome' })).status, 400);
   const ap = await S('DELETE', `/api/admin/escritorios/${souza.id}`, { confirmar: fr.conta.nome });
@@ -350,6 +352,95 @@ test('painel geral: limites e módulos do plano, aviso, cupons, cobranças, avis
   assert.ok((await S('GET', '/api/admin/registro')).corpo.registro.some((r) => r.acao === 'escritorio.apagar'));
   await S('PATCH', '/api/admin/config', { aviso: null });
 });
+
+// cobrança online (Stripe e Asaas): desligada por padrão, link de pagamento e baixa pelo webhook.
+// Roda dentro do teste anterior (mesma sessão de admin: o login tem limite de tentativas).
+async function cobrancaOnline(S, contaId) {
+  const crypto = await import('node:crypto');
+  const esc = { id: contaId };
+  assert.equal((await S('PATCH', `/api/admin/escritorios/${esc.id}`, { teste_ate: null, valor_mensal: 50, documento: '123' })).status, 400, 'CPF/CNPJ inválido');
+  const nova = await S('POST', '/api/admin/cobrancas', { conta_id: esc.id, referencia: '2030-01', valor: 50, vencimento: '2030-01-10' });
+  assert.equal(nova.status, 201, JSON.stringify(nova.corpo));
+  const id = nova.corpo.id;
+
+  // desligada: sem link e o webhook nem existe
+  let r = await S('GET', '/api/admin/cobrancas');
+  assert.equal(r.corpo.pagamento.provedor, null);
+  assert.equal((await S('POST', `/api/admin/cobrancas/${id}/link`, {})).status, 409);
+  assert.equal((await fetch(`${base}/api/publico/pagamento/stripe`, { method: 'POST', body: '{}' })).status, 404);
+
+  // Stripe falso
+  const pedidos = [];
+  const fake = http.createServer((req, res) => {
+    let c = ''; req.on('data', (p) => { c += p; });
+    req.on('end', () => {
+      pedidos.push({ url: req.url, auth: req.headers.authorization, corpo: new URLSearchParams(c) });
+      res.writeHead(200, { 'content-type': 'application/json' });
+      if (req.url === '/v1/prices') return res.end(JSON.stringify({ id: 'price_1' }));
+      if (req.url === '/v1/payment_links') return res.end(JSON.stringify({ id: `plink_${pedidos.length}`, url: `https://buy.stripe.test/${pedidos.length}` }));
+      if (req.url === '/v1/customers') return res.end(JSON.stringify({ id: 'cus_asaas_1' }));
+      if (req.url === '/v1/payments') return res.end(JSON.stringify({ id: 'pay_1', invoiceUrl: 'https://asaas.test/i/pay_1' }));
+      res.end('{}');
+    });
+  });
+  await new Promise((ok) => fake.listen(0, '127.0.0.1', ok));
+  const urlFake = `http://127.0.0.1:${fake.address().port}/v1`;
+  Object.assign(process.env, { PAGAMENTO_PROVEDOR: 'stripe', STRIPE_URL: urlFake, STRIPE_SECRET_KEY: 'sk_test_falsa', STRIPE_WEBHOOK_SECRET: 'whsec_teste' });
+  try {
+    r = await S('GET', '/api/admin/cobrancas');
+    assert.deepEqual([r.corpo.pagamento.ativo, r.corpo.pagamento.ambiente], [true, 'teste']);
+    assert.equal(r.corpo.pagamento.webhook_url, 'https://rito.exemplo.test/api/publico/pagamento/stripe');
+    assert.ok(!JSON.stringify(r.corpo).includes('sk_test_falsa'), 'a chave nunca vai para o painel');
+    const l = await S('POST', `/api/admin/cobrancas/${id}/link`, {});
+    assert.equal(l.status, 200, JSON.stringify(l.corpo));
+    assert.match(l.corpo.link, /^https:\/\/buy\.stripe\.test\//);
+    assert.equal(pedidos[0].corpo.get('unit_amount'), '5000');
+    assert.equal(pedidos[0].corpo.get('currency'), 'brl');
+    assert.equal(pedidos[1].corpo.get('metadata[cobranca_id]'), String(id));
+    assert.equal(pedidos[0].auth, 'Bearer sk_test_falsa');
+    const plink = (await pglite.query('SELECT externo_id FROM admin_cobrancas WHERE id = $1', [id])).rows[0].externo_id;
+
+    // mudar o valor cancela o link antigo no Stripe
+    assert.equal((await S('PATCH', `/api/admin/cobrancas/${id}`, { valor: 60 })).status, 200);
+    assert.ok(pedidos.some((p) => p.url === `/v1/payment_links/${plink}` && p.corpo.get('active') === 'false'));
+    assert.equal((await S('GET', '/api/admin/cobrancas')).corpo.cobrancas.find((b) => b.id === id).link_pagamento, null);
+    const l2 = await S('POST', `/api/admin/cobrancas/${id}/link`, {});
+    assert.equal(l2.status, 200);
+    const plink2 = (await pglite.query('SELECT externo_id FROM admin_cobrancas WHERE id = $1', [id])).rows[0].externo_id;
+
+    // webhook: assinatura errada não baixa; certa baixa e registra como automático
+    const ev = JSON.stringify({ type: 'checkout.session.completed', data: { object: { payment_status: 'paid', payment_link: plink2, metadata: { cobranca_id: String(id) } } } });
+    const assinar = (corpo, seg = 'whsec_teste') => { const t = Math.floor(Date.now() / 1000); return `t=${t},v1=${crypto.createHmac('sha256', seg).update(`${t}.${corpo}`).digest('hex')}`; };
+    const enviar = (sig) => fetch(`${base}/api/publico/pagamento/stripe`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Stripe-Signature': sig }, body: ev }).then((x) => x.status);
+    assert.equal(await enviar(assinar(ev, 'whsec_outro')), 401);
+    assert.equal(await enviar('t=1,v1=abc'), 401);
+    assert.equal((await pglite.query('SELECT situacao FROM admin_cobrancas WHERE id = $1', [id])).rows[0].situacao, 'pendente');
+    assert.equal(await enviar(assinar(ev)), 200);
+    const paga = (await pglite.query("SELECT situacao, forma FROM admin_cobrancas WHERE id = $1", [id])).rows[0];
+    assert.deepEqual([paga.situacao, paga.forma], ['pago', 'stripe']);
+    assert.ok((await S('GET', '/api/admin/registro')).corpo.registro.some((x) => x.acao === 'cobranca.paga_online' && x.admin === 'Automático'));
+
+    // Asaas: pede CPF/CNPJ; com ele cria cliente + cobrança; o webhook confere o token
+    Object.assign(process.env, { PAGAMENTO_PROVEDOR: 'asaas', ASAAS_URL: urlFake, ASAAS_API_KEY: 'chave-asaas-falsa', ASAAS_WEBHOOK_TOKEN: 'token-asaas-de-teste-0123456789' });
+    const n2 = (await S('POST', '/api/admin/cobrancas', { conta_id: esc.id, referencia: '2030-02', valor: 50, vencimento: '2030-02-10' })).corpo.id;
+    const semDoc = await S('POST', `/api/admin/cobrancas/${n2}/link`, {});
+    assert.equal(semDoc.status, 502);
+    assert.match(semDoc.corpo.erro, /CPF ou CNPJ/);
+    assert.equal((await S('PATCH', `/api/admin/escritorios/${esc.id}`, { documento: '12.345.678/0001-90' })).status, 200);
+    const la = await S('POST', `/api/admin/cobrancas/${n2}/link`, {});
+    assert.equal(la.status, 200, JSON.stringify(la.corpo));
+    assert.equal(la.corpo.link, 'https://asaas.test/i/pay_1');
+    const evA = (tok) => fetch(`${base}/api/publico/pagamento/asaas`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'asaas-access-token': tok },
+      body: JSON.stringify({ event: 'PAYMENT_RECEIVED', payment: { id: 'pay_1', externalReference: `rito-cob-${n2}`, billingType: 'PIX', paymentDate: '2030-02-08' } }) }).then((x) => x.status);
+    assert.equal(await evA('errado'), 401);
+    assert.equal(await evA('token-asaas-de-teste-0123456789'), 200);
+    const pa = (await pglite.query("SELECT situacao, forma, to_char(pago_em, 'YYYY-MM-DD') AS d FROM admin_cobrancas WHERE id = $1", [n2])).rows[0];
+    assert.deepEqual([pa.situacao, pa.forma, pa.d], ['pago', 'pix', '2030-02-08']);
+  } finally {
+    for (const k of ['PAGAMENTO_PROVEDOR', 'STRIPE_URL', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'ASAAS_URL', 'ASAAS_API_KEY', 'ASAAS_WEBHOOK_TOKEN']) delete process.env[k];
+    await new Promise((ok) => fake.close(ok));
+  }
+}
 
 test('painel geral: tirar o número de ADMIN_WHATSAPP derruba a sessão', async () => {
   const S = sessao();
