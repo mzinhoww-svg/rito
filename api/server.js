@@ -42,6 +42,8 @@ import { rotasConexoes } from './src/rotas-conexoes.js';
 import { rotaWebhookWhatsapp } from './src/webhook-whatsapp.js';
 import { rotaWebhookAcesso } from './src/acesso-whatsapp.js';
 import { rotasAdmin, carregarConfigAdmin } from './src/admin-geral.js';
+import { modulosDesligados } from './src/plataforma.js';
+import { moduloDaRota } from './src/cargos.js';
 import { rotaWebhookMeta, rotasMeta } from './src/meta.js';
 import { rotasCerebro } from './src/cerebro.js';
 import { rotasAutos } from './src/autos.js';
@@ -232,6 +234,7 @@ export async function tratar(req, res) {
     if (!ehUploadDoc && caminho.startsWith('/api/admin/')) {
       if (['/api/admin/codigo', '/api/admin/entrar', '/api/admin/senha'].includes(caminho)) verificarLimiteEscritaPublico(req, caminho);
       const adm = await rotasAdmin(req, res, caminho, corpo, url);
+      if (!adm) return; // a rota já respondeu sozinha (planilha CSV)
       return enviar(res, adm[0], adm[1]);
     }
 
@@ -273,6 +276,11 @@ export async function tratar(req, res) {
     if (!u) return enviar(res, 401, { erro: 'Entre na sua conta para continuar.' });
     req.usuarioId = u.id;
     verificarLimiteEscritaUsuario(req, u, caminho);
+    // módulo desligado pelo painel geral (plano ou escritório): a API recusa, o painel esconde (src/plataforma.js)
+    const modRota = moduloDaRota(caminho, req.method)?.modulo;
+    if (modRota && (await modulosDesligados(u.conta_id)).includes(modRota)) {
+      return enviar(res, 403, { erro: 'Este recurso não faz parte do plano do seu escritório. Fale com o Rito para liberar.' });
+    }
     // token de API só de leitura: só GET; nenhum token troca senha
     // token do Rito Coletor: só as rotas do coletor (src/coletor.js confere o resto)
     if (u.via_token && u.escopo === 'coletor' && !caminho.startsWith('/api/coletor/agente/')) return enviar(res, 403, { erro: 'Este token só serve ao Rito Coletor.' });

@@ -13,16 +13,19 @@ let pglite, socket, servidor, base, fecharBanco, gateway;
 const pedidosGateway = [];
 
 function sessao() {
-  let cookie = null;
-  const f = async (metodo, caminho, corpo) => {
+  const jarra = new Map(); // nome → valor (o admin e o escritório têm cookies diferentes)
+  const f = async (metodo, caminho, corpo, { texto = false } = {}) => {
+    const cookie = [...jarra].map(([k, v]) => `${k}=${v}`).join('; ');
     const res = await fetch(`${base}${caminho}`, {
       method: metodo,
       headers: { ...(corpo !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(cookie ? { Cookie: cookie } : {}) },
       body: corpo !== undefined ? JSON.stringify(corpo) : undefined,
     });
-    const sc = res.headers.get('set-cookie');
-    if (sc) cookie = sc.split(';')[0];
-    return { status: res.status, corpo: await res.json().catch(() => null) };
+    for (const sc of res.headers.getSetCookie()) {
+      const [k, ...v] = sc.split(';')[0].split('=');
+      if (v.join('=')) jarra.set(k, v.join('=')); else jarra.delete(k);
+    }
+    return { status: res.status, corpo: texto ? await res.text() : await res.json().catch(() => null), headers: res.headers };
   };
   return f;
 }
@@ -249,7 +252,7 @@ test('painel geral: ficha do escritório, usuários, ajustes, planos, ajustes da
   // ajustes da plataforma: fechar o teste grátis vale na hora, sem reiniciar
   const c = await S('PATCH', '/api/admin/config', { teste_gratis: false, teste_dias: 21 });
   assert.equal(c.status, 200, JSON.stringify(c.corpo));
-  assert.deepEqual(c.corpo.config, { teste_gratis: false, teste_dias: 21, cadastro_aberto: false });
+  assert.deepEqual([c.corpo.config.teste_gratis, c.corpo.config.teste_dias, c.corpo.config.cadastro_aberto], [false, 21, false]);
   assert.equal((await sessao()('POST', '/api/auth/teste', { nome: 'Fulano', whatsapp: '(31) 99876-1111' })).status, 403);
   assert.equal((await S('PATCH', '/api/admin/config', { teste_dias: 500 })).status, 400);
   assert.equal((await S('PATCH', '/api/admin/config', { teste_gratis: true, teste_dias: 14 })).status, 200);
@@ -271,6 +274,81 @@ test('painel geral: ficha do escritório, usuários, ajustes, planos, ajustes da
   assert.equal(e.status, 200, JSON.stringify(e.corpo));
   assert.equal(e.corpo.usuario, 'Ana Paula Souza');
   assert.equal((await S('GET', '/api/eu')).status, 200);
+});
+
+test('painel geral: limites e módulos do plano, aviso, cupons, cobranças, avisos, planilhas e apagar escritório', async () => {
+  const S = sessao();
+  assert.equal((await S('POST', '/api/admin/senha', { whatsapp: '65996227110', senha: 'senha-reserva-do-admin-123' })).status, 200);
+  const souza = (await S('GET', '/api/admin/escritorios')).corpo.escritorios.find((e) => /Souza/.test(e.nome));
+  const f = (await S('GET', `/api/admin/escritorios/${souza.id}`)).corpo;
+
+  // plano com limite no uso atual e sem WhatsApp; escritório vira pagante com cupom de 10% por 2 meses
+  const p = await S('POST', '/api/admin/planos', { nome: 'Básico', preco_mensal: 100, limite_usuarios: 1, limite_processos: f.numeros.processos, modulos_desligados: ['whatsapp'] });
+  assert.equal(p.status, 201, JSON.stringify(p.corpo));
+  assert.equal((await S('POST', '/api/admin/planos', { nome: 'X', modulos_desligados: ['nao-existe'] })).status, 400);
+  const cp = await S('POST', '/api/admin/cupons', { codigo: 'bemvindo10', percentual: 10, meses: 2 });
+  assert.equal(cp.status, 201, JSON.stringify(cp.corpo));
+  assert.equal((await S('POST', '/api/admin/cupons', { codigo: 'DUPLO', percentual: 10, valor: 5 })).status, 400);
+  assert.equal((await S('PATCH', `/api/admin/escritorios/${souza.id}`, { plano_id: p.corpo.id, valor_mensal: null, teste_ate: null, cupom_id: cp.corpo.id, modulos_desligados: ['chat'] })).status, 200);
+
+  // cobranças: gera o mês (100 - 10%), não duplica, paga
+  const ref = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 7);
+  const g = await S('POST', '/api/admin/cobrancas/gerar', { referencia: ref });
+  assert.equal(g.status, 200, JSON.stringify(g.corpo));
+  assert.ok(g.corpo.criadas >= 1);
+  assert.equal((await S('POST', '/api/admin/cobrancas/gerar', { referencia: ref })).corpo.criadas, 0);
+  let cob = (await S('GET', '/api/admin/cobrancas')).corpo.cobrancas.find((b) => b.conta_id === souza.id);
+  assert.equal(cob.total, 90);
+  // atrasada há 10 dias + suspensão automática em 5 dias: o escritório é suspenso e volta quando paga
+  assert.equal((await S('PATCH', `/api/admin/cobrancas/${cob.id}`, { vencimento: new Date(Date.now() - 10 * 86400000).toISOString().slice(0, 10) })).status, 200);
+  assert.equal((await S('PATCH', '/api/admin/config', { suspender_apos_dias: 5, pix_chave: 'pix@rito.test', aviso: { texto: 'Manutenção domingo às 22h.', publico: 'todos' } })).status, 200);
+  const { cobrarAtrasados } = await import('../src/admin-geral.js');
+  assert.ok((await cobrarAtrasados()) >= 1);
+  assert.equal((await S('GET', `/api/admin/escritorios/${souza.id}`)).corpo.conta.ativo, false);
+  const av = (await S('GET', '/api/admin/avisos')).corpo;
+  assert.ok(av.avisos.some((a) => a.tipo === 'cobranca_atrasada' && a.conta_id === souza.id));
+  assert.equal(av.pix.chave, 'pix@rito.test');
+  assert.equal((await S('PATCH', `/api/admin/cobrancas/${cob.id}`, { situacao: 'pago', forma: 'Pix', avisado: true })).status, 200);
+  const fr = (await S('GET', `/api/admin/escritorios/${souza.id}`)).corpo;
+  assert.equal(fr.conta.ativo, true, 'pagou: volta sozinho');
+  assert.equal(fr.cobrancas[0].situacao, 'pago');
+  assert.equal((await S('PATCH', '/api/admin/config', { suspender_apos_dias: 0 })).status, 200);
+  assert.equal((await S('POST', '/api/admin/avisos/marcar', { conta_id: souza.id, tipo: 'parado' })).status, 200);
+
+  // planilhas
+  const x = await S('GET', '/api/admin/exportar/escritorios', undefined, { texto: true });
+  assert.equal(x.status, 200);
+  assert.match(x.headers.get('content-type'), /text\/csv/);
+  assert.match(x.corpo, /Escritório;Situação/);
+  assert.match((await S('GET', '/api/admin/exportar/cobrancas', undefined, { texto: true })).corpo, /90/);
+  assert.equal((await S('GET', '/api/admin/exportar/leads', undefined, { texto: true })).status, 200);
+  const reg = (await S('GET', '/api/admin/registro')).corpo.registro;
+  for (const a of ['cupom.criar', 'cobranca.gerar', 'cobranca.editar', 'aviso.whatsapp', 'exportar.escritorios', 'escritorio.suspender', 'escritorio.reativar']) assert.ok(reg.some((r) => r.acao === a), a);
+  assert.ok(reg.some((r) => r.admin === 'Automático'));
+
+  // dentro do escritório: limite de usuários e processos, módulos desligados, aviso
+  assert.equal((await S('POST', `/api/admin/escritorios/${souza.id}/entrar`, {})).status, 200);
+  const eu = (await S('GET', '/api/eu')).corpo;
+  assert.deepEqual(eu.plataforma.modulos_desligados.sort(), ['chat', 'whatsapp']);
+  assert.equal(eu.plataforma.aviso.texto, 'Manutenção domingo às 22h.');
+  const eq = await S('POST', '/api/equipe', { nome: 'Nova Pessoa', email: 'nova@souza.test' });
+  assert.equal(eq.status, 403, JSON.stringify(eq.corpo));
+  assert.match(eq.corpo.erro, /plano Básico permite até 1/);
+  const pr = await S('POST', '/api/processos', { numero_cnj: '1000123-35.2024.8.26.0100' });
+  assert.equal(pr.status, 403, JSON.stringify(pr.corpo));
+  assert.equal((await S('GET', '/api/chat/mensagens')).status, 403);
+  assert.match((await S('GET', '/api/whatsapp/conversas')).corpo.erro, /plano/);
+
+  // apagar por completo: pede o nome exato; some tudo, fica só o registro
+  assert.equal((await S('DELETE', `/api/admin/escritorios/${souza.id}`, { confirmar: 'outro nome' })).status, 400);
+  const ap = await S('DELETE', `/api/admin/escritorios/${souza.id}`, { confirmar: fr.conta.nome });
+  assert.equal(ap.status, 200, JSON.stringify(ap.corpo));
+  assert.equal((await S('GET', `/api/admin/escritorios/${souza.id}`)).status, 404);
+  assert.equal((await S('GET', '/api/eu')).status, 401, 'a sessão do escritório apagado morre');
+  assert.equal((await pglite.query('SELECT count(*)::int AS n FROM usuarios WHERE conta_id = $1', [souza.id])).rows[0].n, 0);
+  assert.equal((await pglite.query("SELECT count(*)::int AS n FROM admin_leads WHERE nome LIKE 'Ana Paula%'")).rows[0].n, 0);
+  assert.ok((await S('GET', '/api/admin/registro')).corpo.registro.some((r) => r.acao === 'escritorio.apagar'));
+  await S('PATCH', '/api/admin/config', { aviso: null });
 });
 
 test('painel geral: tirar o número de ADMIN_WHATSAPP derruba a sessão', async () => {

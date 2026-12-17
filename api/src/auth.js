@@ -5,6 +5,7 @@
 // conteúdo de processos, movimentações nem prazos).
 // Quais processos cada advogado/estagiário vê: usuarios.acesso_processos = todos | selecionados (o dono escolhe), mais
 // os processos de que é responsável e os compartilhados com ele (migracoes/008, aplicado pelo banco).
+import { exigirLimite, infoPlataforma } from './plataforma.js';
 import crypto from 'node:crypto';
 import { banco, bancoAberto, query, linha, linhas, transacao } from './db.js';
 import { falha, texto, opcao, inteiro, verificarSetupTokenCadastro } from './http.js';
@@ -256,7 +257,7 @@ export async function rotasAuth(req, res, caminho, corpo) {
 export async function rotasConta(req, caminho, corpo, u) {
   if (caminho === '/api/eu' && req.method === 'GET') {
     const extra = await linha('SELECT telefone, foto FROM usuarios WHERE id = $1', [u.id]);
-    return [200, comPerfil(publico(u), extra)];
+    return [200, { ...comPerfil(publico(u), extra), plataforma: await infoPlataforma(u.conta_id) }];
   }
 
   // Minha conta: a própria pessoa muda os dados dela. Papel e cargo não (isso é do responsável, em Equipe).
@@ -321,6 +322,7 @@ export async function rotasConta(req, caminho, corpo, u) {
     const acesso = opcao(corpo.acesso_processos, ['todos', 'selecionados'], { campo: 'acesso_processos', padrao: papel === 'estagiario' ? 'selecionados' : 'todos' });
     const oab = texto(corpo.oab, { campo: 'a OAB', max: 20 });
     if (await linha('SELECT 1 FROM usuarios WHERE lower(email) = $1', [mail])) falha(409, 'Já existe uma conta com este e-mail.');
+    await exigirLimite('usuarios');
     const provisoria = senhaProvisoria();
     const novo = await linha(`INSERT INTO usuarios (conta_id, nome, email, senha_hash, papel, oab, acesso_processos) VALUES ($1, $2, $3, $4, $5, $6, $7)
       RETURNING id, nome, email, papel, oab, acesso_processos`, [u.conta_id, nome, mail, await hashSenha(provisoria), papel, oab, acesso]);
@@ -364,6 +366,7 @@ export async function rotasConta(req, caminho, corpo, u) {
     const acesso = corpo.acesso_processos === undefined ? alvo.acesso_processos : opcao(corpo.acesso_processos, ['todos', 'selecionados'], { campo: 'acesso_processos' });
     if (corpo.ativo !== undefined && typeof corpo.ativo !== 'boolean') falha(400, 'ativo: true ou false.');
     const ativo = corpo.ativo === undefined ? alvo.ativo : corpo.ativo;
+    if (ativo && !alvo.ativo) await exigirLimite('usuarios');
     const novo = await linha(`UPDATE usuarios SET cargo_id = CASE WHEN papel <> $2 THEN NULL ELSE cargo_id END, papel = $2, acesso_processos = $3, ativo = $4 WHERE id = $1
       RETURNING id, nome, email, papel, oab, ativo, acesso_processos`, [alvo.id, papel, acesso, ativo]);
     if (!ativo) {
