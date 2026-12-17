@@ -37,6 +37,7 @@ import {
   MessagesSquare,
   HeartHandshake,
 } from 'lucide-react';
+import AvisoPlataforma from './components/AvisoPlataforma';
 import { authApi, radarApi, type Notificacao, type SessaoRito } from './lib/api';
 import { atendimentoWhatsappApi } from './lib/api-atendimento';
 import { formatarDataDiaMes, hojeIso } from './lib/format';
@@ -976,6 +977,7 @@ export function App() {
 
         {/* Conteúdo da página */}
         <main key={versaoEquipe} className="flex-1 px-4 md:px-7 pb-8 pt-2 max-w-[1440px] w-full mx-auto">
+          <AvisoPlataforma sessao={sessao} />
           {casoAberto !== null ? (
             <PaginaCaso
               sessao={sessao}

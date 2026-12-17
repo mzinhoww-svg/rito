@@ -118,7 +118,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--acao); outl
 .miolo { padding: 16px 16px calc(96px + var(--seguro-baixo)); max-width: 1280px; margin: 0 auto; outline: none; }
 
 .barra-baixo {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: grid; grid-template-columns: repeat(5, 1fr);
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: grid; grid-template-columns: repeat(6, 1fr);
   background: var(--superficie); border-top: 1px solid var(--linha); padding-bottom: var(--seguro-baixo);
 }
 .barra-baixo .aba {
@@ -317,3 +317,18 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--acao); outl
 .faixa { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; padding: 10px 12px; margin: 0 0 12px;
   border: 1px solid var(--linha); border-radius: var(--raio-c); background: var(--superficie); font-size: 15px; }
 .faixa.desligado { background: var(--alerta-suave); border-color: #e9cf9f; }
+
+.busca.com-botao { display: flex; gap: 8px; }
+.busca.com-botao input { flex: 1; min-width: 0; }
+.gerar { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+.gerar .campo { flex: 1; min-width: 180px; }
+.modulos { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
+.grade-check { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+.grade-check label { display: flex; gap: 8px; align-items: center; font-size: 15px; min-height: 36px; }
+.grade-check input { width: 22px; height: 22px; min-height: 22px; padding: 0; flex: none; accent-color: var(--perigo); }
+.grade-check label.travado { color: var(--tinta-3); }
+.perigo-zona { border: 1px solid #e7b9b4; background: var(--perigo-suave); border-radius: var(--raio-c); padding: 14px; }
+.item.avisado { opacity: .62; }
+.selo-s.atrasado { background: var(--perigo-suave); color: var(--perigo); }
+a.chip { text-decoration: none; display: inline-flex; align-items: center; }
+@media (max-width: 400px) { .grade-check { grid-template-columns: 1fr; } .barra-baixo .aba { font-size: 11px; } }

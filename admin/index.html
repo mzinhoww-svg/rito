@@ -66,6 +66,7 @@
         <button class="aba" data-aba="funil">Funil</button>
         <button class="aba" data-aba="testes">Testes grátis</button>
         <button class="aba" data-aba="escritorios">Escritórios</button>
+        <button class="aba" data-aba="cobranca">Cobrança</button>
         <button class="aba" data-aba="ajustes">Ajustes</button>
       </nav>
       <button id="sair" class="botao fantasma pequeno" type="button">Sair</button>
@@ -80,6 +81,9 @@
           <p class="sub" id="visao-sub">Como estão as vendas e os testes.</p>
         </div>
         <div class="kpis" id="kpis"></div>
+        <div class="cab-secao"><h2 class="h2 sem-margem">Avisar hoje</h2><span class="mudo" id="avisos-qtd"></span></div>
+        <p class="mudo">Teste acabando, cobrança vencendo e escritório parado. Toque em WhatsApp: a mensagem já vai escrita e fica marcado que você avisou.</p>
+        <ul class="lista" id="lista-avisos"></ul>
         <h2 class="h2">Página A × página B</h2>
         <p class="mudo">Pedidos de teste grátis de cada página de vendas. Confirmado = mandou o código no WhatsApp e ganhou o escritório.</p>
         <div class="tabela-ab" id="ab"></div>
@@ -95,7 +99,7 @@
             <h1 class="titulo">Funil<span class="ponto">.</span></h1>
             <p class="sub">Cada teste grátis vira um card. Mova pelas etapas até virar cliente.</p>
           </div>
-          <button id="novo-lead" class="botao primario" type="button">+ Lead</button>
+          <div class="linha-acoes"><a class="botao pequeno" href="/api/admin/exportar/leads" download>Planilha</a><button id="novo-lead" class="botao primario" type="button">+ Lead</button></div>
         </div>
         <div class="busca"><input id="busca-funil" type="search" placeholder="Buscar nome, escritório ou número" aria-label="Buscar no funil"></div>
         <div class="etapas" id="etapas" role="tablist" aria-label="Etapas"></div>
@@ -128,8 +132,42 @@
           <h1 class="titulo">Escritórios<span class="ponto">.</span></h1>
           <p class="sub">Todos os escritórios desta instalação, com o teste, o uso e as ações.</p>
         </div>
-        <div class="busca"><input id="busca-esc" type="search" placeholder="Buscar escritório, dono ou número" aria-label="Buscar escritório"></div>
+        <div class="busca com-botao"><input id="busca-esc" type="search" placeholder="Buscar escritório, dono ou número" aria-label="Buscar escritório"><a class="botao" href="/api/admin/exportar/escritorios" download>Planilha</a></div>
+        <div class="filtros" id="filtros-esc" role="group" aria-label="Filtrar escritórios">
+          <button class="chip" data-f="todos" aria-pressed="true">Todos</button>
+          <button class="chip" data-f="teste" aria-pressed="false">Em teste</button>
+          <button class="chip" data-f="cliente" aria-pressed="false">Pagantes</button>
+          <button class="chip" data-f="parado" aria-pressed="false">Parados</button>
+          <button class="chip" data-f="vencido" aria-pressed="false">Vencidos</button>
+          <button class="chip" data-f="suspenso" aria-pressed="false">Suspensos</button>
+        </div>
         <ul class="lista" id="lista-esc"></ul>
+      </section>
+
+      <!-- cobrança -->
+      <section id="aba-cobranca" class="secao" hidden>
+        <div class="moldura">
+          <p class="sobrelinha">Mensalidades</p>
+          <h1 class="titulo">Cobrança<span class="ponto">.</span></h1>
+          <p class="sub" id="cob-sub">Mensalidade de cada escritório pagante, quem pagou e quem atrasou.</p>
+        </div>
+        <form id="form-gerar" class="bloco gerar">
+          <label class="campo"><span class="rotulo">Gerar as mensalidades do mês</span><input name="referencia" type="month" required></label>
+          <button class="botao primario" type="submit">Gerar</button>
+        </form>
+        <p class="mudo">Cria uma cobrança para cada escritório pagante (valor combinado ou preço do plano, menos o cupom). Quem já tem a do mês não ganha outra.</p>
+        <div class="filtros" id="filtros-cob" role="group" aria-label="Filtrar cobranças">
+          <button class="chip" data-f="abertas" aria-pressed="true">Em aberto</button>
+          <button class="chip" data-f="atrasadas" aria-pressed="false">Atrasadas</button>
+          <button class="chip" data-f="pago" aria-pressed="false">Pagas</button>
+          <button class="chip" data-f="todas" aria-pressed="false">Todas</button>
+          <a class="chip" href="/api/admin/exportar/cobrancas" download>Planilha ↓</a>
+        </div>
+        <ul class="lista" id="lista-cob"></ul>
+
+        <div class="cab-secao"><h2 class="h2 sem-margem">Cupons de desconto</h2><button id="novo-cupom" class="botao pequeno" type="button">+ Cupom</button></div>
+        <p class="mudo">Aplique o cupom na ficha do escritório. O desconto entra nas mensalidades geradas.</p>
+        <ul class="lista" id="lista-cupons"></ul>
       </section>
 
       <!-- ajustes: planos, teste grátis, registro -->
@@ -152,6 +190,32 @@
           <button class="botao primario" type="submit">Salvar ajustes</button>
         </form>
 
+        <h2 class="h2">Aviso no painel dos escritórios</h2>
+        <form id="form-aviso" class="bloco form">
+          <label class="campo"><span class="rotulo">Texto do aviso (vazio = sem aviso)</span><textarea name="texto" maxlength="300" placeholder="Ex.: Manutenção domingo das 22h às 23h."></textarea></label>
+          <div class="dupla">
+            <label class="campo"><span class="rotulo">Para quem</span><select name="publico"><option value="todos">Todos</option><option value="teste">Só quem está em teste</option><option value="pagantes">Só pagantes</option></select></label>
+            <label class="campo"><span class="rotulo">Tipo</span><select name="tipo"><option value="info">Informação</option><option value="alerta">Alerta (amarelo)</option></select></label>
+          </div>
+          <label class="campo"><span class="rotulo">Mostrar até (opcional)</span><input name="ate" type="date"></label>
+          <div class="linha-acoes"><button class="botao primario" type="submit">Publicar aviso</button><button class="botao" type="button" id="tirar-aviso">Tirar aviso</button></div>
+        </form>
+
+        <h2 class="h2">Cobrança e alertas</h2>
+        <form id="form-cobcfg" class="bloco form">
+          <div class="dupla">
+            <label class="campo"><span class="rotulo">Dia do vencimento</span><input name="dia_vencimento" type="number" inputmode="numeric" min="1" max="28" required></label>
+            <label class="campo"><span class="rotulo">Suspender após (dias)</span><input name="suspender_apos_dias" type="number" inputmode="numeric" min="0" max="90" required></label>
+          </div>
+          <p class="mudo">Suspender após 0 = nunca suspende sozinho. Com 5, o escritório com mensalidade atrasada há mais de 5 dias é suspenso e volta sozinho quando você marca como paga.</p>
+          <div class="dupla">
+            <label class="campo"><span class="rotulo">Chave Pix</span><input name="pix_chave" maxlength="100" autocomplete="off"></label>
+            <label class="campo"><span class="rotulo">Nome do recebedor</span><input name="pix_nome" maxlength="60" autocomplete="off"></label>
+          </div>
+          <label class="campo"><span class="rotulo">Escritório parado depois de quantos dias sem ninguém entrar</span><input name="dias_parado" type="number" inputmode="numeric" min="1" max="90" required></label>
+          <button class="botao primario" type="submit">Salvar</button>
+        </form>
+
         <div class="cab-secao"><h2 class="h2 sem-margem">Registro</h2><span class="mudo" id="registro-qtd"></span></div>
         <p class="mudo">Toda mudança feita neste painel, com quem fez, quando e o que era antes.</p>
         <ul class="registro" id="lista-registro"></ul>
@@ -162,7 +226,8 @@
       <button class="aba" data-aba="visao" aria-current="page"><span class="ic" aria-hidden="true">◎</span>Visão</button>
       <button class="aba" data-aba="funil"><span class="ic" aria-hidden="true">▤</span>Funil</button>
       <button class="aba" data-aba="testes"><span class="ic" aria-hidden="true">◇</span>Testes</button>
-      <button class="aba" data-aba="escritorios"><span class="ic" aria-hidden="true">▦</span>Escritórios</button>
+      <button class="aba" data-aba="escritorios"><span class="ic" aria-hidden="true">▦</span>Clientes</button>
+      <button class="aba" data-aba="cobranca"><span class="ic" aria-hidden="true">$</span>Cobrança</button>
       <button class="aba" data-aba="ajustes"><span class="ic" aria-hidden="true">⚙</span>Ajustes</button>
     </nav>
   </div>
@@ -205,10 +270,33 @@
         <label class="campo"><span class="rotulo">Máx. processos</span><input name="limite_processos" type="number" inputmode="numeric" min="1" placeholder="sem limite"></label>
       </div>
       <label class="campo"><span class="rotulo">Descrição (o que inclui)</span><textarea name="descricao" maxlength="500"></textarea></label>
+      <fieldset class="modulos"><legend class="rotulo">Módulos que ficam DESLIGADOS neste plano</legend><div id="plano-modulos" class="grade-check"></div></fieldset>
       <label class="campo"><span class="rotulo">Ordem na lista</span><input name="ordem" type="number" inputmode="numeric" min="0" max="1000" value="0"></label>
       <label class="troca"><input type="checkbox" name="ativo" checked><span><b>Plano à venda</b><small>Desligado, some da lista de planos dos escritórios (quem já tem continua).</small></span></label>
       <button class="botao primario grande" type="submit">Salvar plano</button>
       <button class="botao perigo" type="button" id="apagar-plano" hidden>Apagar plano</button>
+    </form>
+  </dialog>
+
+  <!-- cupom -->
+  <dialog id="dlg-cupom" class="folha-baixo" aria-labelledby="cupom-titulo">
+    <form method="dialog" class="ficha-topo">
+      <h2 class="h2 sem-margem" id="cupom-titulo">Cupom</h2>
+      <button class="botao fantasma icone" value="fechar" aria-label="Fechar">✕</button>
+    </form>
+    <form id="form-cupom" class="ficha-corpo form" novalidate>
+      <label class="campo"><span class="rotulo">Código</span><input name="codigo" required maxlength="30" autocomplete="off" autocapitalize="characters" placeholder="BEMVINDO10"></label>
+      <div class="dupla">
+        <label class="campo"><span class="rotulo">Desconto em %</span><input name="percentual" inputmode="decimal" placeholder="10"></label>
+        <label class="campo"><span class="rotulo">ou em R$</span><input name="valor" inputmode="decimal" placeholder="50"></label>
+      </div>
+      <div class="dupla">
+        <label class="campo"><span class="rotulo">Por quantos meses</span><input name="meses" type="number" inputmode="numeric" min="1" placeholder="sempre"></label>
+        <label class="campo"><span class="rotulo">Aplicar até</span><input name="validade" type="date"></label>
+      </div>
+      <label class="campo"><span class="rotulo">Descrição</span><input name="descricao" maxlength="200" placeholder="Desconto de lançamento"></label>
+      <label class="troca"><input type="checkbox" name="ativo" checked><span><b>Cupom ativo</b><small>Desligado, não dá para aplicar em escritório novo.</small></span></label>
+      <button class="botao primario grande" type="submit">Salvar cupom</button>
     </form>
   </dialog>
 

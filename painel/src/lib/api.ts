@@ -29,6 +29,12 @@ export interface SessaoRito {
   };
   /** cargo da pessoa (Recepcionista, Estagiário...): o painel esconde telas; a API confere de novo */
   cargo?: { id: number; nome: string; cor: string; nivel: number; permissoes: PermissoesCargo } | null;
+  /** o que o painel geral do Rito decidiu para o escritório: módulos fora do plano e aviso para todos */
+  plataforma?: {
+    modulos_desligados: string[];
+    aviso: { texto: string; tipo: 'info' | 'alerta'; id: string | null } | null;
+    teste_ate: string | null;
+  };
 }
 
 export type AcaoCargo = 'ver' | 'criar' | 'editar' | 'apagar';
@@ -41,7 +47,8 @@ export interface PermissoesCargo {
 }
 /** a sessão pode usar o módulo? (sem cargo = vale o papel, como sempre foi) */
 export const cargoPode = (s: SessaoRito, modulo: ModuloCargo, acao: AcaoCargo = 'ver') =>
-  !s.cargo || s.usuario.papel === 'dono' || !!s.cargo.permissoes.modulos[modulo]?.includes(acao);
+  !s.plataforma?.modulos_desligados?.includes(modulo)
+  && (!s.cargo || s.usuario.papel === 'dono' || !!s.cargo.permissoes.modulos[modulo]?.includes(acao));
 export const cargoEspecial = (s: SessaoRito, id: string) => !s.cargo || s.usuario.papel === 'dono' || s.cargo.permissoes.especiais.includes(id);
 
 export interface Cargo {
