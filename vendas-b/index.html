@@ -40,7 +40,7 @@
       <div class="dentro topo-grade">
         <div class="topo-texto">
           <h1>A turma que não deixa <span class="carimbo">prazo</span> passar.</h1>
-          <p class="topo-sub">O Rito cuida dos prazos, dos processos, do WhatsApp, dos honorários e do site do escritório. Cada um tem quem tome conta, e todos conversam entre si.</p>
+          <p class="topo-sub">Prazos, processos, WhatsApp, honorários e o site do escritório num lugar só. Cada parte tem alguém da turma tomando conta, e todos trabalham juntos.</p>
         </div>
 
         <div class="cartao-teste" id="teste" tabindex="-1">
@@ -118,6 +118,13 @@
             <span class="boneco-corpo"><img src="bonecos/zap.webp" alt="" width="560" height="510"><span class="olho" aria-hidden="true"><i></i></span><span class="olho" aria-hidden="true"><i></i></span></span>
             <span class="boneco-nome">Zap</span>
           </button>
+          <button class="boneco b-martelo" type="button" role="tab" id="aba-martelo" aria-controls="ficha" aria-selected="false" data-boneco="martelo" data-fala="Deixa comigo: hoje ninguém esquece nada.">
+            <span class="boneco-sombra" aria-hidden="true"></span>
+            <img class="pe pe-e" src="bonecos/martelo-pe.webp" alt="" width="160" height="124">
+            <img class="pe pe-d" src="bonecos/martelo-pe.webp" alt="" width="160" height="124">
+            <span class="boneco-corpo"><img src="bonecos/martelo.webp" alt="" width="560" height="557"><span class="olho" aria-hidden="true"><i></i></span><span class="olho" aria-hidden="true"><i></i></span></span>
+            <span class="boneco-nome">Martelo</span>
+          </button>
           <button class="boneco b-balanca" type="button" role="tab" id="aba-balanca" aria-controls="ficha" aria-selected="false" data-boneco="balanca" data-fala="Três parcelas entram esta semana.">
             <span class="boneco-sombra" aria-hidden="true"></span>
             <img class="pe pe-e" src="bonecos/balanca-pe.webp" alt="" width="160" height="124">
@@ -137,19 +144,15 @@
       </div>
     </section>
 
-    <!-- a ficha de quem foi escolhido no palco (ou nesta lista, para quem rola direto) -->
+    <!-- a ficha de quem foi escolhido no palco (ou no seletor, para quem rola direto) -->
     <section class="secao" id="turma">
       <div class="dentro">
-        <h2 class="titulo">Cada um cuida de uma parte do escritório.</h2>
-        <p class="secao-lead">Toque em alguém da turma lá em cima, ou escolha aqui. Atrás de cada um está uma tela de verdade do Rito.</p>
-        <div class="seletor" aria-label="Escolher da turma">
-          <button type="button" class="seletor-item" data-boneco="prazo">Prazo</button>
-          <button type="button" class="seletor-item" data-boneco="pasta">Pasta</button>
-          <button type="button" class="seletor-item" data-boneco="zap">Zap</button>
-          <button type="button" class="seletor-item" data-boneco="balanca">Balança</button>
-          <button type="button" class="seletor-item" data-boneco="vitrine">Vitrine</button>
+        <div class="secao-cabeca">
+          <h2 class="titulo">Cada um da turma cuida de uma parte do escritório.</h2>
+          <p class="secao-lead">Escolha um deles para ver a tela de verdade que ele toma conta no Rito.</p>
         </div>
-        <div class="ficha" id="ficha" role="tabpanel" aria-live="polite" tabindex="-1">
+        <div class="seletor" aria-label="Escolher da turma"><button type="button" class="seletor-item" data-boneco="prazo"><img src="bonecos/prazo.webp" alt="" width="497" height="560" loading="lazy">Prazo</button><button type="button" class="seletor-item" data-boneco="pasta"><img src="bonecos/pasta.webp" alt="" width="560" height="526" loading="lazy">Pasta</button><button type="button" class="seletor-item" data-boneco="zap"><img src="bonecos/zap.webp" alt="" width="560" height="510" loading="lazy">Zap</button><button type="button" class="seletor-item" data-boneco="martelo"><img src="bonecos/martelo.webp" alt="" width="560" height="557" loading="lazy">Martelo</button><button type="button" class="seletor-item" data-boneco="balanca"><img src="bonecos/balanca.webp" alt="" width="474" height="560" loading="lazy">Balança</button><button type="button" class="seletor-item" data-boneco="vitrine"><img src="bonecos/vitrine.webp" alt="" width="492" height="560" loading="lazy">Vitrine</button></div>
+        <div class="ficha" id="ficha" role="tabpanel" aria-live="polite" tabindex="-1" data-boneco="prazo">
           <div class="ficha-texto">
             <span class="ficha-boneco b-prazo" id="ficha-boneco"><img src="bonecos/prazo.webp" alt="" width="497" height="560"><span class="olho" aria-hidden="true"><i></i></span><span class="olho" aria-hidden="true"><i></i></span></span>
             <h3 id="ficha-titulo">Prazo cuida da sua pauta.</h3>
@@ -165,15 +168,36 @@
     </section>
 
     <section class="secao secao-clara" id="seguranca">
-      <div class="dentro seguranca-grade">
-        <h2 class="titulo">Fofos por fora. Por dentro, cada escritório vê só o que é seu.</h2>
-        <dl class="lista-seguranca">
-          <div><dt>Isolamento no banco</dt><dd>Os dados de cada escritório são separados pelo próprio banco de dados, não só pela tela.</dd></div>
-          <div><dt>Cargos</dt><dd>A secretária vê clientes e agenda; o estagiário vê só os processos liberados para ele.</dd></div>
-          <div><dt>Registro de quem fez o quê</dt><dd>Entradas, alterações e exportações ficam guardadas para o responsável consultar.</dd></div>
-          <div><dt>Entrada pelo WhatsApp</dt><dd>Sem senha para esquecer: um código chega no seu número e vale 10 minutos.</dd></div>
-          <div><dt>LGPD</dt><dd>Ficha completa do cliente para entregar quando ele pedir, e anonimização quando o caso acaba.</dd></div>
-        </dl>
+      <div class="dentro">
+        <div class="seguranca-cabeca">
+          <span class="deco b-cadeado deco-cadeado" aria-hidden="true"><img src="bonecos/cadeado.webp" alt="" width="484" height="560" loading="lazy"><span class="olho" aria-hidden="true"><i></i></span><span class="olho" aria-hidden="true"><i></i></span></span>
+          <div>
+            <h2 class="titulo">Fofos por fora. Por dentro, cada escritório só vê o que é seu.</h2>
+            <p class="secao-lead">O Cadeado não aparece no palco porque trabalha nos bastidores, em todas as telas.</p>
+          </div>
+        </div>
+        <div class="cartoes-seguranca">
+          <article class="cartao-claro cartao-largo">
+            <h3>Isolamento no banco de dados</h3>
+            <p>Os dados de cada escritório ficam separados pelo próprio banco, não só pela tela. Mesmo com um erro no painel, um escritório não alcança o outro.</p>
+          </article>
+          <article class="cartao-claro">
+            <h3>Cada cargo vê o seu</h3>
+            <p>A secretária vê clientes e agenda. O estagiário vê só os processos liberados para ele.</p>
+          </article>
+          <article class="cartao-claro">
+            <h3>Entrada pelo WhatsApp</h3>
+            <p>Sem senha para esquecer: um código chega no seu número e vale 10 minutos.</p>
+          </article>
+          <article class="cartao-claro">
+            <h3>Registro de quem fez o quê</h3>
+            <p>Entradas, alterações e exportações ficam guardadas para o responsável consultar.</p>
+          </article>
+          <article class="cartao-claro">
+            <h3>LGPD em dia</h3>
+            <p>Ficha completa do cliente para entregar quando ele pedir, e anonimização quando o caso acaba.</p>
+          </article>
+        </div>
       </div>
     </section>
 
@@ -181,16 +205,21 @@
       <div class="dentro">
         <h2 class="titulo titulo-centro">Do formulário ao painel em menos de um minuto.</h2>
         <ol class="passos">
-          <li><h3>Seu nome e WhatsApp</h3><p>No formulário do topo. Nada de cartão.</p></li>
-          <li><h3>Uma mensagem pronta</h3><p>Você envia, e o Rito responde em segundos com o seu link pessoal.</p></li>
-          <li><h3>Seu escritório de exemplo</h3><p>Clientes, processos e prazos inventados para você testar tudo sem medo.</p></li>
+          <li><span class="deco b-vitrine deco-passo" aria-hidden="true"><img src="bonecos/vitrine.webp" alt="" width="492" height="560" loading="lazy"><span class="olho" aria-hidden="true"><i></i></span><span class="olho" aria-hidden="true"><i></i></span></span><h3>Seu nome e WhatsApp</h3><p>No formulário do topo da página. Sem cartão e sem instalar nada.</p></li>
+          <li><span class="deco b-zap deco-passo" aria-hidden="true"><img src="bonecos/zap.webp" alt="" width="560" height="510" loading="lazy"><span class="olho" aria-hidden="true"><i></i></span><span class="olho" aria-hidden="true"><i></i></span></span><h3>Uma mensagem pronta</h3><p>Você envia pelo WhatsApp e recebe, em segundos, o seu link pessoal.</p></li>
+          <li><span class="deco b-martelo deco-passo" aria-hidden="true"><img src="bonecos/martelo.webp" alt="" width="560" height="557" loading="lazy"><span class="olho" aria-hidden="true"><i></i></span><span class="olho" aria-hidden="true"><i></i></span></span><h3>Seu escritório de exemplo</h3><p>Clientes, processos e prazos inventados, para você testar tudo sem medo de errar.</p></li>
         </ol>
+        <p class="centro"><a class="botao botao-cheio" href="#teste">Começar meu teste</a></p>
       </div>
     </section>
 
     <section class="secao secao-clara" id="duvidas">
       <div class="dentro duvidas-grade">
-        <h2 class="titulo">Dúvidas</h2>
+        <div class="duvidas-cabeca">
+          <h2 class="titulo">Dúvidas</h2>
+          <p class="secao-lead">Não achou a sua? Pergunte pelo WhatsApp depois de pedir o teste, que a gente responde.</p>
+          <span class="deco b-pasta deco-duvidas" aria-hidden="true"><img src="bonecos/pasta.webp" alt="" width="560" height="526" loading="lazy"><span class="olho" aria-hidden="true"><i></i></span><span class="olho" aria-hidden="true"><i></i></span></span>
+        </div>
         <div class="duvidas">
           <details>
             <summary>Preciso instalar alguma coisa?</summary>
@@ -223,14 +252,9 @@
     <section class="fim">
       <div class="dentro fim-grade">
         <h2>A turma já está esperando no seu escritório de exemplo.</h2>
+        <p class="secao-lead">14 dias para testar tudo, com o acesso direto no seu WhatsApp.</p>
         <a class="botao botao-cheio" href="#teste">Testar 14 dias</a>
-        <div class="fim-turma" aria-hidden="true">
-          <span class="fim-b b-prazo"><img src="bonecos/prazo.webp" alt="" width="497" height="560" loading="lazy"><span class="olho" aria-hidden="true"><i></i></span><span class="olho" aria-hidden="true"><i></i></span></span>
-          <span class="fim-b b-pasta"><img src="bonecos/pasta.webp" alt="" width="560" height="526" loading="lazy"><span class="olho" aria-hidden="true"><i></i></span><span class="olho" aria-hidden="true"><i></i></span></span>
-          <span class="fim-b b-zap"><img src="bonecos/zap.webp" alt="" width="560" height="510" loading="lazy"><span class="olho" aria-hidden="true"><i></i></span><span class="olho" aria-hidden="true"><i></i></span></span>
-          <span class="fim-b b-balanca"><img src="bonecos/balanca.webp" alt="" width="474" height="560" loading="lazy"><span class="olho" aria-hidden="true"><i></i></span><span class="olho" aria-hidden="true"><i></i></span></span>
-          <span class="fim-b b-vitrine"><img src="bonecos/vitrine.webp" alt="" width="492" height="560" loading="lazy"><span class="olho" aria-hidden="true"><i></i></span><span class="olho" aria-hidden="true"><i></i></span></span>
-        </div>
+        <div class="fim-turma" aria-hidden="true"><span class="fim-b b-prazo"><img src="bonecos/prazo.webp" alt="" width="497" height="560" loading="lazy"><span class="olho" aria-hidden="true"><i></i></span><span class="olho" aria-hidden="true"><i></i></span></span><span class="fim-b b-pasta"><img src="bonecos/pasta.webp" alt="" width="560" height="526" loading="lazy"><span class="olho" aria-hidden="true"><i></i></span><span class="olho" aria-hidden="true"><i></i></span></span><span class="fim-b b-zap"><img src="bonecos/zap.webp" alt="" width="560" height="510" loading="lazy"><span class="olho" aria-hidden="true"><i></i></span><span class="olho" aria-hidden="true"><i></i></span></span><span class="fim-b b-martelo"><img src="bonecos/martelo.webp" alt="" width="560" height="557" loading="lazy"><span class="olho" aria-hidden="true"><i></i></span><span class="olho" aria-hidden="true"><i></i></span></span><span class="fim-b b-balanca"><img src="bonecos/balanca.webp" alt="" width="474" height="560" loading="lazy"><span class="olho" aria-hidden="true"><i></i></span><span class="olho" aria-hidden="true"><i></i></span></span><span class="fim-b b-vitrine"><img src="bonecos/vitrine.webp" alt="" width="492" height="560" loading="lazy"><span class="olho" aria-hidden="true"><i></i></span><span class="olho" aria-hidden="true"><i></i></span></span></div>
       </div>
     </section>
   </main>

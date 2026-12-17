@@ -119,6 +119,22 @@ const MASCOTES = {
     const porta = plain(rbox(0.34, 0.5, 0.1, 0.06), '#6b2a22'); porta.position.set(0, -0.68, 0.6); g.add(porta);
     return { g, olhos: [new THREE.Vector3(-0.32, -0.1, 0.72), new THREE.Vector3(0.32, -0.1, 0.72)], cor: '#ff7d6b', pe: '#e05e4c' };
   },
+  martelo() { // o martelo do Rito: cabeça de pelúcia terracota, cabo de madeira para trás
+    const g = new THREE.Group();
+    const cab = new THREE.CapsuleGeometry(0.72, 1.0, 16, 48); cab.rotateZ(Math.PI / 2);
+    const b = fur(cab, '#e46f55', { seed: 12 }); b.position.y = -0.05; g.add(b);
+    for (const x of [-0.62, 0.62]) { const a = metal(new THREE.TorusGeometry(0.74, 0.05, 20, 72), '#e9c46a'); a.rotation.y = Math.PI / 2; a.position.set(x, -0.05, 0); g.add(a); }
+    const cabo = plain(new THREE.CylinderGeometry(0.09, 0.11, 1.5, 32), '#8a5a3b', 0.45); cabo.position.set(0.55, 1.05, -0.45); cabo.rotation.z = -0.55; cabo.rotation.x = -0.25; g.add(cabo);
+    const ponta = plain(new THREE.SphereGeometry(0.13, 32, 16), '#6f452c', 0.45); ponta.position.set(0.95, 1.66, -0.62); g.add(ponta);
+    return { g, olhos: [new THREE.Vector3(-0.3, 0.0, 0.8), new THREE.Vector3(0.3, 0.0, 0.8)], cor: '#e46f55', pe: '#c4553f' };
+  },
+  cadeado() { // cadeado azul-petróleo com a alça de metal
+    const g = new THREE.Group();
+    const alca = metal(new THREE.TorusGeometry(0.5, 0.11, 24, 64, Math.PI), '#d4d8e0', 0.2); alca.position.y = 0.55; g.add(alca);
+    for (const x of [-0.5, 0.5]) { const p = metal(new THREE.CylinderGeometry(0.11, 0.11, 0.4, 24), '#d4d8e0', 0.2); p.position.set(x, 0.45, 0); g.add(p); }
+    const b = fur(rbox(1.7, 1.35, 1.0, 0.32), '#1fa7a8', { seed: 13 }); b.position.y = -0.3; g.add(b);
+    return { g, olhos: [new THREE.Vector3(-0.32, -0.25, 0.68), new THREE.Vector3(0.32, -0.25, 0.68)], cor: '#1fa7a8', pe: '#16898a' };
+  },
 };
 
 function cena(obj) {
