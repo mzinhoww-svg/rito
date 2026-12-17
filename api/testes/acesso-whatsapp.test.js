@@ -123,6 +123,16 @@ test('teste grátis: escritório só nasce quando o WhatsApp confirma, e entra u
   assert.equal((await sessao()('POST', `/api/auth/teste/${r.corpo.pedido}`, {})).status, 409); // pedido não serve 2x
 });
 
+test('teste grátis guarda de qual página de vendas veio (A/B), e ignora origem estranha', async () => {
+  const b = await sessao()('POST', '/api/auth/teste', { nome: 'Bruno Lima', whatsapp: '(21) 99876-5432', origem: 'b' });
+  assert.equal(b.status, 201, JSON.stringify(b.corpo));
+  const x = await sessao()('POST', '/api/auth/teste', { nome: 'Carla Dias', whatsapp: '(31) 99876-5432', origem: "b'; DROP" });
+  assert.equal(x.status, 201, JSON.stringify(x.corpo));
+  const linhas = (await pglite.query('SELECT id, origem FROM acessos_whatsapp WHERE id = ANY($1)', [[b.corpo.pedido, x.corpo.pedido]])).rows;
+  assert.equal(linhas.find((l) => l.id === b.corpo.pedido).origem, 'b');
+  assert.equal(linhas.find((l) => l.id === x.corpo.pedido).origem, null);
+});
+
 test('o link do WhatsApp entra (em outro aparelho também)', async () => {
   const A = sessao();
   const r = await A('POST', '/api/auth/acesso', { acesso: linkDoTeste });

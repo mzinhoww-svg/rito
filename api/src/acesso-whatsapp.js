@@ -151,6 +151,8 @@ export async function rotasAcessoWhatsapp(req, res, caminho, corpo) {
     if (nome.length < 2) falha(400, 'Escreva seu nome.');
     const escritorio = texto(corpo.escritorio, { campo: 'o nome do escritório', max: 120 });
     const numero = exigirWhatsapp(corpo.whatsapp);
+    // página de vendas que trouxe a pessoa (teste A/B); valor fora do padrão é ignorado, não barra o teste
+    const origem = typeof corpo.origem === 'string' && /^[a-z0-9-]{1,20}$/.test(corpo.origem) ? corpo.origem : null;
     if (excedeu(`teste-ip:${ip}`, 6, 60) || excedeu(`teste-num:${numero}`, 4, 60)) falha(429, 'Muitos pedidos. Tente de novo mais tarde.');
     const id = aleatorio();
     const link = aleatorio(32);
@@ -158,8 +160,8 @@ export async function rotasAcessoWhatsapp(req, res, caminho, corpo) {
       + `Toque para entrar: ${urlPublica(req)}/?acesso=${link}\n\n`
       + `Nas próximas vezes, entre com este número: o código chega aqui. O teste vale ${cfg.diasTeste} dias.`;
     const { codigo, waLink } = await pedirCodigo(cfg, { assunto: `login.teste.${id}`, resposta, mensagem: 'Quero testar o Rito. Código: {{code}}' });
-    await banco().query(`INSERT INTO acessos_whatsapp (id, tipo, nome, escritorio, whatsapp, codigo_wa, link_hash, ip, expira_em)
-      VALUES ($1, 'teste', $2, $3, $4, $5, $6, $7, now() + make_interval(mins => $8))`, [id, nome, escritorio, numero, codigo, sha(link), ip.slice(0, 60), MIN_PEDIDO]);
+    await banco().query(`INSERT INTO acessos_whatsapp (id, tipo, nome, escritorio, whatsapp, codigo_wa, link_hash, ip, origem, expira_em)
+      VALUES ($1, 'teste', $2, $3, $4, $5, $6, $7, $8, now() + make_interval(mins => $9))`, [id, nome, escritorio, numero, codigo, sha(link), ip.slice(0, 60), origem, MIN_PEDIDO]);
     return [201, { pedido: id, codigo, wa_link: waLink, numero: mostrarNumero(numero) }];
   }
 
