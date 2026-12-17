@@ -42,6 +42,8 @@ import { rotasConexoes } from './src/rotas-conexoes.js';
 import { rotaWebhookWhatsapp } from './src/webhook-whatsapp.js';
 import { rotaWebhookAcesso } from './src/acesso-whatsapp.js';
 import { rotasAdmin, carregarConfigAdmin, rotaWebhookPagamento } from './src/admin-geral.js';
+// muda a cada publicação (reinício): o painel /admin/ compara e oferece recarregar
+const VERSAO_PAINEL = Date.now().toString(36);
 import { modulosDesligados } from './src/plataforma.js';
 import { moduloDaRota } from './src/cargos.js';
 import { rotaWebhookMeta, rotasMeta } from './src/meta.js';
@@ -234,6 +236,7 @@ export async function tratar(req, res) {
 
     // painel geral do revendedor (/admin/): sessão própria, fora dos escritórios (src/admin-geral.js)
     if (!ehUploadDoc && caminho.startsWith('/api/admin/')) {
+      res.setHeader('X-Rito-Versao', VERSAO_PAINEL); // a página /admin/ aberta há tempos percebe que subiu versão nova
       if (['/api/admin/codigo', '/api/admin/entrar', '/api/admin/senha'].includes(caminho)) verificarLimiteEscritaPublico(req, caminho);
       const adm = await rotasAdmin(req, res, caminho, corpo, url);
       if (!adm) return; // a rota já respondeu sozinha (planilha CSV)

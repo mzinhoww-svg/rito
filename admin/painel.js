@@ -28,6 +28,16 @@
   };
 
   // ---------- API ----------
+  // painel aberto há tempos e saiu versão nova: avisa com um botão para recarregar (não recarrega sozinho para não perder o que está digitado)
+  let versaoPainel = null;
+  function avisarVersaoNova() {
+    if ($('#versao-nova')) return;
+    const b = document.createElement('button');
+    b.id = 'versao-nova'; b.type = 'button'; b.className = 'versao-nova';
+    b.textContent = 'Saiu uma versão nova do painel. Toque para atualizar.';
+    b.addEventListener('click', () => location.reload());
+    document.body.appendChild(b);
+  }
   async function api(metodo, caminho, corpo) {
     const res = await fetch(`/api/admin/${caminho}`, {
       method: metodo,
@@ -35,6 +45,8 @@
       body: corpo !== undefined ? JSON.stringify(corpo) : metodo !== 'GET' ? '{}' : undefined,
       credentials: 'same-origin',
     });
+    const versao = res.headers.get('X-Rito-Versao');
+    if (versao) { if (!versaoPainel) versaoPainel = versao; else if (versao !== versaoPainel) avisarVersaoNova(); }
     const dados = await res.json().catch(() => ({}));
     if (res.status === 401 && !caminho.match(/^(codigo|entrar|senha)$/)) { mostrarEntrar(); throw new Error(dados.erro || 'Entre de novo.'); }
     if (!res.ok) throw new Error(dados.erro || `Erro ${res.status}`);
@@ -330,7 +342,7 @@
     const qd = q.replace(/\D/g, '');
     const porFiltro = escs.filter((e) => filtroE === 'todos' || (filtroE === 'parado' ? e.parado : e.situacao === filtroE));
     const lista = q ? porFiltro.filter((e) => [e.nome, e.dono_nome, e.dono_email].some((v) => String(v || '').toLowerCase().includes(q)) || (qd.length >= 3 && String(e.dono_whatsapp || '').includes(qd))) : porFiltro;
-    $('#lista-esc').innerHTML = lista.length ? lista.map((e) => `<li class="item">
+    $('#lista-esc').innerHTML = lista.length ? lista.map((e) => `<li class="item clicavel" data-esc="${e.id}">
       <div class="item-cab"><div><button class="item-nome link-nome" type="button" data-ficha-esc="${e.id}">${esc(e.nome)}</button>
         <div class="item-sub">${esc(e.dono_nome || 'sem dono')}${e.dono_whatsapp_fmt ? ` · <span class="mono">${esc(e.dono_whatsapp_fmt)}</span>` : e.dono_email ? ` · ${esc(e.dono_email)}` : ''}</div></div>
         <span class="item-sub mono">#${e.id}</span></div>
@@ -362,7 +374,9 @@
   };
   $('#lista-esc').addEventListener('click', async (ev) => {
     const f = ev.target.closest('[data-ficha-esc]'); if (f) return abrirFichaEsc(Number(f.dataset.fichaEsc));
-    const b = ev.target.closest('[data-acao]'); if (!b) return;
+    const b = ev.target.closest('[data-acao]');
+    // tocar em qualquer parte do card (fora dos botões e links) abre a ficha
+    if (!b) { const card = ev.target.closest('.item[data-esc]'); if (card && !ev.target.closest('a, button')) abrirFichaEsc(Number(card.dataset.esc)); return; }
     const e = escs.find((x) => x.id === Number(b.dataset.id));
     if (!confirm(PERGUNTA[b.dataset.acao](e?.nome || 'este escritório'))) return;
     b.disabled = true;
