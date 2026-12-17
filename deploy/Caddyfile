@@ -22,6 +22,17 @@
 		reverse_proxy 127.0.0.1:{$API_PORTA:3000}
 	}
 
+	# página de vendas do Rito (teste grátis pelo WhatsApp)
+	redir /conheca /conheca/ 308
+	handle_path /conheca/* {
+		header {
+			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+			X-Content-Type-Options "nosniff"
+		}
+		root * /srv/rito/vendas
+		file_server
+	}
+
 	handle_path /landing/* {
 		header {
 			Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-Du+OJKJSbdUgz5nrHeWWINvez6XKDDU/tyj/5c2uvwo='; style-src 'self'; img-src 'self' data: https:; connect-src 'self' https:; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
