@@ -31,6 +31,7 @@ COPY --from=api /build/api/node_modules ./api/node_modules
 COPY --from=painel /build/painel/dist ./painel/dist
 COPY landing/ ./landing/
 COPY vendas/ ./vendas/
+COPY vendas-b/ ./vendas-b/
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
 COPY deploy/iniciar.sh /usr/local/bin/rito-iniciar
 RUN chmod +x /usr/local/bin/rito-iniciar && rm -f api/.env
