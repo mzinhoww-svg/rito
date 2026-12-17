@@ -5,24 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Rito · a turma que cuida do seu escritório de advocacia</title>
   <meta name="description" content="Prazos, processos, WhatsApp, honorários e o site do escritório num lugar só. Teste o Rito 14 dias: o acesso chega no seu WhatsApp em segundos.">
-  <meta name="theme-color" content="#0d1220">
+  <meta name="theme-color" content="#0b1324">
   <meta name="robots" content="noindex">
   <meta property="og:title" content="Rito · a turma que não deixa prazo passar">
   <meta property="og:description" content="Teste 14 dias: deixe seu nome e WhatsApp e receba o acesso em segundos.">
   <meta property="og:image" content="bonecos/compartilhar.jpg">
   <meta property="og:type" content="website">
-  <link rel="icon" href="/conheca/favicon.svg" type="image/svg+xml">
-  <link rel="preload" href="fontes/young-serif.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="icon" href="balanca.svg" type="image/svg+xml">
+  <link rel="preload" href="fontes/caslon-bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fontes/figtree.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="estilo.css">
-  <script src="pagina.js" defer></script>
+  <link rel="stylesheet" href="estilo.css?v=3">
+  <script src="pagina.js?v=3" defer></script>
 </head>
 <body>
   <a class="pular" href="#teste">Pular para o teste grátis</a>
 
   <header class="nav" id="nav">
-    <a class="nav-marca" href="#topo" aria-label="Rito, início">
-      <img src="/conheca/favicon.svg" alt="" width="28" height="28">Rito
+    <a class="nav-marca" href="#topo" aria-label="Rito, sistema jurídico, início">
+      <img src="balanca.svg" alt="" width="36" height="36"><span><b>Rito</b><small>Sistema jurídico</small></span>
     </a>
     <nav class="nav-links" aria-label="Seções">
       <a href="#turma">A turma</a>
@@ -37,12 +37,59 @@
 
   <main>
     <section class="topo" id="topo">
-      <div class="dentro topo-grade">
         <div class="topo-texto">
           <h1>A turma que não deixa <span class="carimbo">prazo</span> passar.</h1>
-          <p class="topo-sub">Prazos, processos, WhatsApp, honorários e o site do escritório num lugar só. Cada parte tem alguém da turma tomando conta, e todos trabalham juntos.</p>
+          <p class="topo-sub">O sistema do seu escritório de advocacia: prazos, intimações, processos, WhatsApp, honorários e o site, num lugar só. Cada parte tem alguém da turma tomando conta.</p>
         </div>
 
+      <!-- o palco: a turma entra andando e fica olhando para quem visita -->
+      <div class="palco" id="palco">
+        <div class="palco-fila" role="tablist" aria-label="A turma do Rito: escolha um para ver o que ele faz">
+          <button class="boneco b-prazo" type="button" role="tab" id="aba-prazo" aria-controls="ficha" aria-selected="false" data-boneco="prazo" data-fala="Vence amanhã. Já avisei a equipe.">
+            <span class="boneco-sombra" aria-hidden="true"></span>
+            <img class="pe pe-e" src="bonecos/prazo-pe.webp" alt="" width="160" height="124">
+            <img class="pe pe-d" src="bonecos/prazo-pe.webp" alt="" width="160" height="124">
+            <span class="boneco-corpo"><img src="bonecos/prazo.webp" alt="" width="497" height="560"><span class="olho" aria-hidden="true"><i></i></span><span class="olho" aria-hidden="true"><i></i></span></span>
+            <span class="boneco-nome">Prazo</span>
+          </button>
+          <button class="boneco b-pasta" type="button" role="tab" id="aba-pasta" aria-controls="ficha" aria-selected="false" data-boneco="pasta" data-fala="Saiu andamento novo no TJSP.">
+            <span class="boneco-sombra" aria-hidden="true"></span>
+            <img class="pe pe-e" src="bonecos/pasta-pe.webp" alt="" width="160" height="124">
+            <img class="pe pe-d" src="bonecos/pasta-pe.webp" alt="" width="160" height="124">
+            <span class="boneco-corpo"><img src="bonecos/pasta.webp" alt="" width="560" height="526"><span class="olho" aria-hidden="true"><i></i></span><span class="olho" aria-hidden="true"><i></i></span></span>
+            <span class="boneco-nome">Pasta</span>
+          </button>
+          <button class="boneco b-balanca" type="button" role="tab" id="aba-balanca" aria-controls="ficha" aria-selected="false" data-boneco="balanca" data-fala="Três parcelas entram esta semana.">
+            <span class="boneco-sombra" aria-hidden="true"></span>
+            <img class="pe pe-e" src="bonecos/balanca-pe.webp" alt="" width="160" height="124">
+            <img class="pe pe-d" src="bonecos/balanca-pe.webp" alt="" width="160" height="124">
+            <span class="boneco-corpo"><img src="bonecos/balanca.webp" alt="" width="474" height="560"><span class="olho" aria-hidden="true"><i></i></span><span class="olho" aria-hidden="true"><i></i></span></span>
+            <span class="boneco-nome">Balança</span>
+          </button>
+          <button class="boneco b-martelo" type="button" role="tab" id="aba-martelo" aria-controls="ficha" aria-selected="false" data-boneco="martelo" data-fala="Deixa comigo: hoje ninguém esquece nada.">
+            <span class="boneco-sombra" aria-hidden="true"></span>
+            <img class="pe pe-e" src="bonecos/martelo-pe.webp" alt="" width="160" height="124">
+            <img class="pe pe-d" src="bonecos/martelo-pe.webp" alt="" width="160" height="124">
+            <span class="boneco-corpo"><img src="bonecos/martelo.webp" alt="" width="560" height="557"><span class="olho" aria-hidden="true"><i></i></span><span class="olho" aria-hidden="true"><i></i></span></span>
+            <span class="boneco-nome">Martelo</span>
+          </button>
+          <button class="boneco b-zap" type="button" role="tab" id="aba-zap" aria-controls="ficha" aria-selected="false" data-boneco="zap" data-fala="Cliente novo na fila da Família.">
+            <span class="boneco-sombra" aria-hidden="true"></span>
+            <img class="pe pe-e" src="bonecos/zap-pe.webp" alt="" width="160" height="124">
+            <img class="pe pe-d" src="bonecos/zap-pe.webp" alt="" width="160" height="124">
+            <span class="boneco-corpo"><img src="bonecos/zap.webp" alt="" width="560" height="510"><span class="olho" aria-hidden="true"><i></i></span><span class="olho" aria-hidden="true"><i></i></span></span>
+            <span class="boneco-nome">Zap</span>
+          </button>
+          <button class="boneco b-vitrine" type="button" role="tab" id="aba-vitrine" aria-controls="ficha" aria-selected="false" data-boneco="vitrine" data-fala="Chegou contato pelo site.">
+            <span class="boneco-sombra" aria-hidden="true"></span>
+            <img class="pe pe-e" src="bonecos/vitrine-pe.webp" alt="" width="160" height="124">
+            <img class="pe pe-d" src="bonecos/vitrine-pe.webp" alt="" width="160" height="124">
+            <span class="boneco-corpo"><img src="bonecos/vitrine.webp" alt="" width="492" height="560"><span class="olho" aria-hidden="true"><i></i></span><span class="olho" aria-hidden="true"><i></i></span></span>
+            <span class="boneco-nome">Vitrine</span>
+          </button>
+        </div>
+        <p class="balao" id="balao" aria-hidden="true"></p>
+      </div>
         <div class="cartao-teste" id="teste" tabindex="-1">
           <form id="form-teste" class="teste-passo" data-passo="dados" novalidate>
             <h2>Teste 14 dias</h2>
@@ -92,56 +139,8 @@
             <a class="botao botao-cheio" href="/">Entrar no painel</a>
           </div>
         </div>
-      </div>
+      
 
-      <!-- o palco: a turma entra andando e fica olhando para quem visita -->
-      <div class="palco" id="palco">
-        <div class="palco-fila" role="tablist" aria-label="A turma do Rito: escolha um para ver o que ele faz">
-          <button class="boneco b-prazo" type="button" role="tab" id="aba-prazo" aria-controls="ficha" aria-selected="false" data-boneco="prazo" data-fala="Vence amanhã. Já avisei a equipe.">
-            <span class="boneco-sombra" aria-hidden="true"></span>
-            <img class="pe pe-e" src="bonecos/prazo-pe.webp" alt="" width="160" height="124">
-            <img class="pe pe-d" src="bonecos/prazo-pe.webp" alt="" width="160" height="124">
-            <span class="boneco-corpo"><img src="bonecos/prazo.webp" alt="" width="497" height="560"><span class="olho" aria-hidden="true"><i></i></span><span class="olho" aria-hidden="true"><i></i></span></span>
-            <span class="boneco-nome">Prazo</span>
-          </button>
-          <button class="boneco b-pasta" type="button" role="tab" id="aba-pasta" aria-controls="ficha" aria-selected="false" data-boneco="pasta" data-fala="Saiu andamento novo no TJSP.">
-            <span class="boneco-sombra" aria-hidden="true"></span>
-            <img class="pe pe-e" src="bonecos/pasta-pe.webp" alt="" width="160" height="124">
-            <img class="pe pe-d" src="bonecos/pasta-pe.webp" alt="" width="160" height="124">
-            <span class="boneco-corpo"><img src="bonecos/pasta.webp" alt="" width="560" height="526"><span class="olho" aria-hidden="true"><i></i></span><span class="olho" aria-hidden="true"><i></i></span></span>
-            <span class="boneco-nome">Pasta</span>
-          </button>
-          <button class="boneco b-zap" type="button" role="tab" id="aba-zap" aria-controls="ficha" aria-selected="false" data-boneco="zap" data-fala="Cliente novo na fila da Família.">
-            <span class="boneco-sombra" aria-hidden="true"></span>
-            <img class="pe pe-e" src="bonecos/zap-pe.webp" alt="" width="160" height="124">
-            <img class="pe pe-d" src="bonecos/zap-pe.webp" alt="" width="160" height="124">
-            <span class="boneco-corpo"><img src="bonecos/zap.webp" alt="" width="560" height="510"><span class="olho" aria-hidden="true"><i></i></span><span class="olho" aria-hidden="true"><i></i></span></span>
-            <span class="boneco-nome">Zap</span>
-          </button>
-          <button class="boneco b-martelo" type="button" role="tab" id="aba-martelo" aria-controls="ficha" aria-selected="false" data-boneco="martelo" data-fala="Deixa comigo: hoje ninguém esquece nada.">
-            <span class="boneco-sombra" aria-hidden="true"></span>
-            <img class="pe pe-e" src="bonecos/martelo-pe.webp" alt="" width="160" height="124">
-            <img class="pe pe-d" src="bonecos/martelo-pe.webp" alt="" width="160" height="124">
-            <span class="boneco-corpo"><img src="bonecos/martelo.webp" alt="" width="560" height="557"><span class="olho" aria-hidden="true"><i></i></span><span class="olho" aria-hidden="true"><i></i></span></span>
-            <span class="boneco-nome">Martelo</span>
-          </button>
-          <button class="boneco b-balanca" type="button" role="tab" id="aba-balanca" aria-controls="ficha" aria-selected="false" data-boneco="balanca" data-fala="Três parcelas entram esta semana.">
-            <span class="boneco-sombra" aria-hidden="true"></span>
-            <img class="pe pe-e" src="bonecos/balanca-pe.webp" alt="" width="160" height="124">
-            <img class="pe pe-d" src="bonecos/balanca-pe.webp" alt="" width="160" height="124">
-            <span class="boneco-corpo"><img src="bonecos/balanca.webp" alt="" width="474" height="560"><span class="olho" aria-hidden="true"><i></i></span><span class="olho" aria-hidden="true"><i></i></span></span>
-            <span class="boneco-nome">Balança</span>
-          </button>
-          <button class="boneco b-vitrine" type="button" role="tab" id="aba-vitrine" aria-controls="ficha" aria-selected="false" data-boneco="vitrine" data-fala="Chegou contato pelo site.">
-            <span class="boneco-sombra" aria-hidden="true"></span>
-            <img class="pe pe-e" src="bonecos/vitrine-pe.webp" alt="" width="160" height="124">
-            <img class="pe pe-d" src="bonecos/vitrine-pe.webp" alt="" width="160" height="124">
-            <span class="boneco-corpo"><img src="bonecos/vitrine.webp" alt="" width="492" height="560"><span class="olho" aria-hidden="true"><i></i></span><span class="olho" aria-hidden="true"><i></i></span></span>
-            <span class="boneco-nome">Vitrine</span>
-          </button>
-        </div>
-        <p class="balao" id="balao" aria-hidden="true"></p>
-      </div>
     </section>
 
     <!-- a ficha de quem foi escolhido no palco (ou no seletor, para quem rola direto) -->
@@ -173,7 +172,7 @@
           <span class="deco b-cadeado deco-cadeado" aria-hidden="true"><img src="bonecos/cadeado.webp" alt="" width="484" height="560" loading="lazy"><span class="olho" aria-hidden="true"><i></i></span><span class="olho" aria-hidden="true"><i></i></span></span>
           <div>
             <h2 class="titulo">Fofos por fora. Por dentro, cada escritório só vê o que é seu.</h2>
-            <p class="secao-lead">O Cadeado não aparece no palco porque trabalha nos bastidores, em todas as telas.</p>
+            <p class="secao-lead">Dados de clientes e processos pedem sigilo. O Rito foi feito com isso em primeiro lugar.</p>
           </div>
         </div>
         <div class="cartoes-seguranca">

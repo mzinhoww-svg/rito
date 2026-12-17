@@ -34,4 +34,6 @@ Para dividir o tráfego, mande metade dos anúncios ou links para `/conheca/` e 
 
 ## Fontes
 
-Young Serif (títulos) e Figtree (texto), licença OFL, servidas daqui mesmo.
+Libre Caslon Text (títulos, serifa de livro jurídico) e Figtree (texto), licença OFL, servidas daqui mesmo. O logo é a balança da justiça em `balanca.svg` (dourado #e2b85c sobre azul-marinho #0b1324).
+
+Ao mudar `estilo.css` ou `pagina.js`, suba o `?v=` no `index.html`: o Safari guarda o CSS antigo e a página aparece quebrada.
