@@ -55,7 +55,7 @@ function exigirWhatsapp(v) {
 export const mostrarNumero = (n) => (n?.startsWith('55') && n.length === 13 ? `(${n.slice(2, 4)}) ${n.slice(4, 9)}-${n.slice(9)}` : `+${n}`);
 
 // ---------- gateway ----------
-async function pedirCodigo(cfg, { assunto, resposta, mensagem }) {
+export async function pedirCodigo(cfg, { assunto, resposta, mensagem }) {
   if (!whatsappLigado(cfg)) falha(503, 'O acesso pelo WhatsApp não está ligado nesta instalação.');
   let res;
   try {
@@ -162,6 +162,8 @@ export async function rotasAcessoWhatsapp(req, res, caminho, corpo) {
     const { codigo, waLink } = await pedirCodigo(cfg, { assunto: `login.teste.${id}`, resposta, mensagem: 'Quero testar o Rito. Código: {{code}}' });
     await banco().query(`INSERT INTO acessos_whatsapp (id, tipo, nome, escritorio, whatsapp, codigo_wa, link_hash, ip, origem, expira_em)
       VALUES ($1, 'teste', $2, $3, $4, $5, $6, $7, $8, now() + make_interval(mins => $9))`, [id, nome, escritorio, numero, codigo, sha(link), ip.slice(0, 60), origem, MIN_PEDIDO]);
+    // o pedido entra no funil do painel geral na hora (o pedido some do banco 8 dias depois de vencer; o lead fica)
+    await (await import('./admin-geral.js')).sincronizarLeads().catch((e) => console.error('[acesso-whatsapp] funil:', e.message));
     return [201, { pedido: id, codigo, wa_link: waLink, numero: mostrarNumero(numero) }];
   }
 
@@ -255,7 +257,7 @@ export async function rotaWebhookAcesso(req, res, caminho, url, lerCru, responde
 
 export async function tratarEvento(e, cfg = configAcesso()) {
   if (e?.type !== 'optin.confirmed' || e.project !== 'rito') return;
-  const m = String(e.subjectId || '').match(/^login\.(teste|entrar)\.([A-Za-z0-9_-]{20,64})$/);
+  const m = String(e.subjectId || '').match(/^login\.(teste|entrar|admin)\.([A-Za-z0-9_-]{20,64})$/);
   const numero = normalizarWhatsapp(e.phone);
   if (!m || !numero) return;
   const p = (await banco().query(`UPDATE acessos_whatsapp SET whatsapp_confirmado = $2, confirmado_em = now()
@@ -264,6 +266,7 @@ export async function tratarEvento(e, cfg = configAcesso()) {
   // o escritório é de quem escreveu (o número confirmado), mesmo que tenha digitado outro na página
   const usuarioId = await provisionarTeste(p, numero, cfg);
   await banco().query('UPDATE acessos_whatsapp SET usuario_id = $2 WHERE id = $1', [p.id, usuarioId]);
+  await (await import('./admin-geral.js')).sincronizarLeads().catch((err) => console.error('[acesso-whatsapp] funil:', err.message));
 }
 
 // limpeza: pedidos vencidos há mais de 8 dias

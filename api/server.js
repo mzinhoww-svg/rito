@@ -41,6 +41,7 @@ import { rotasLgpd } from './src/rotas-lgpd.js';
 import { rotasConexoes } from './src/rotas-conexoes.js';
 import { rotaWebhookWhatsapp } from './src/webhook-whatsapp.js';
 import { rotaWebhookAcesso } from './src/acesso-whatsapp.js';
+import { rotasAdmin } from './src/admin-geral.js';
 import { rotaWebhookMeta, rotasMeta } from './src/meta.js';
 import { rotasCerebro } from './src/cerebro.js';
 import { rotasAutos } from './src/autos.js';
@@ -226,6 +227,13 @@ export async function tratar(req, res) {
       // token (antes, bastava o formato do cabeçalho para mandar 8 MB sem autenticar)
       || (COLETOR_AGENTE.test(caminho) && req.method === 'POST');
     const corpo = ehUploadDoc ? null : await lerJson(req);
+
+    // painel geral do revendedor (/admin/): sessão própria, fora dos escritórios (src/admin-geral.js)
+    if (!ehUploadDoc && caminho.startsWith('/api/admin/')) {
+      if (['/api/admin/codigo', '/api/admin/entrar', '/api/admin/senha'].includes(caminho)) verificarLimiteEscritaPublico(req, caminho);
+      const adm = await rotasAdmin(req, res, caminho, corpo, url);
+      return enviar(res, adm[0], adm[1]);
+    }
 
     // painel do escritório chamando com a chave de integração (sem cookie)
     if (!ehUploadDoc) {

@@ -1,0 +1,203 @@
+// Painel geral do revendedor (src/admin-geral.js): login de admin por WhatsApp, escritórios, testes A/B e funil.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { PGlite } from '@electric-sql/pglite';
+import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
+
+const AQUI = path.dirname(fileURLToPath(import.meta.url));
+const TOKEN = 'token-do-webhook-de-teste-0123456789';
+let pglite, socket, servidor, base, fecharBanco, gateway;
+const pedidosGateway = [];
+
+function sessao() {
+  let cookie = null;
+  const f = async (metodo, caminho, corpo) => {
+    const res = await fetch(`${base}${caminho}`, {
+      method: metodo,
+      headers: { ...(corpo !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(cookie ? { Cookie: cookie } : {}) },
+      body: corpo !== undefined ? JSON.stringify(corpo) : undefined,
+    });
+    const sc = res.headers.get('set-cookie');
+    if (sc) cookie = sc.split(';')[0];
+    return { status: res.status, corpo: await res.json().catch(() => null) };
+  };
+  return f;
+}
+const webhook = (corpo, token = TOKEN) => fetch(`${base}/api/publico/wa-acesso?token=${token}`, {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo),
+}).then((r) => r.status);
+const confirmado = (subjectId, phone) => ({ type: 'optin.confirmed', instanceId: 'rito', project: 'rito', subjectId, phone, code: 'RITO-AAAA', at: new Date().toISOString() });
+
+before(async () => {
+  gateway = http.createServer((req, res) => {
+    let c = '';
+    req.on('data', (p) => { c += p; });
+    req.on('end', () => {
+      if (req.headers['x-api-key'] !== 'chave-gateway') { res.writeHead(401); return res.end('{}'); }
+      const b = JSON.parse(c);
+      pedidosGateway.push(b);
+      const code = `RITO-${String(pedidosGateway.length).padStart(4, 'X')}`;
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ code, expiresAt: new Date().toISOString(), waLink: `https://wa.me/5511900000000?text=${encodeURIComponent(code)}` }));
+    });
+  });
+  await new Promise((ok) => gateway.listen(0, '127.0.0.1', ok));
+  pglite = new PGlite();
+  await pglite.exec('CREATE ROLE rito_app NOLOGIN');
+  socket = new PGLiteSocketServer({ db: pglite, port: 0, host: '127.0.0.1' });
+  await socket.start();
+  const porta = socket.server?.address?.().port ?? Number(socket.getServerConn().split(':').pop());
+  Object.assign(process.env, {
+    DATABASE_URL: `postgres://postgres@127.0.0.1:${porta}/postgres?sslmode=disable`,
+    DB_PAPEL: 'rito_app', PG_MAX_CONEXOES: '1', MONITOR: '0', WHATSAPP_PROVEDOR: 'simulador', IA_PROVEDOR: 'nenhum',
+    RITO_CHAVE_SEGREDOS: 'chave-de-teste-do-ataque-0123456789',
+    WA_ACESSO_URL: `http://127.0.0.1:${gateway.address().port}`, WA_ACESSO_CHAVE: 'chave-gateway', WA_ACESSO_INSTANCIA: 'rito',
+    WA_ACESSO_WEBHOOK_TOKEN: TOKEN, TESTE_GRATIS: '1', RITO_URL_PUBLICA: 'https://rito.exemplo.test',
+    ADMIN_WHATSAPP: '65 99622-7110', ADMIN_SENHA: 'senha-reserva-do-admin-123',
+  });
+  const db = await import('../src/db.js');
+  fecharBanco = db.fecharBanco;
+  db.abrirBanco();
+  const { migrar } = await import('../src/migrar.js');
+  await migrar(path.join(AQUI, '..', 'migracoes'));
+  const { criarServidor } = await import('../server.js');
+  servidor = criarServidor();
+  await new Promise((ok) => servidor.listen(0, '127.0.0.1', ok));
+  base = `http://127.0.0.1:${servidor.address().port}`;
+});
+
+after(async () => {
+  await new Promise((ok) => setTimeout(ok, 300));
+  await new Promise((ok) => servidor?.close(ok));
+  await new Promise((ok) => gateway?.close(ok));
+  await fecharBanco?.();
+  await socket?.stop();
+  await pglite?.close();
+});
+
+
+const otpDe = (g) => g.replyText.match(/(\d{3}) (\d{3})/).slice(1).join('');
+async function entrarAdmin(S, fone = '65996227110') {
+  const c = await S('POST', '/api/admin/codigo', { whatsapp: fone });
+  assert.equal(c.status, 201, JSON.stringify(c.corpo));
+  const g = pedidosGateway.at(-1);
+  assert.equal(g.subjectId, `login.admin.${c.corpo.pedido}`);
+  await webhook(confirmado(g.subjectId, '556596227110')); // o WhatsApp manda sem o 9
+  const e = await S('POST', '/api/admin/entrar', { pedido: c.corpo.pedido, codigo: otpDe(g) });
+  assert.equal(e.status, 200, JSON.stringify(e.corpo));
+  return e;
+}
+
+test('painel geral: sem sessão de admin não abre nada (nem com sessão de escritório)', async () => {
+  const S = sessao();
+  assert.equal((await S('GET', '/api/admin/resumo')).status, 401);
+  assert.equal((await S('GET', '/api/admin/leads')).status, 401);
+  // dono de escritório (teste grátis) não vira admin
+  const t = await S('POST', '/api/auth/teste', { nome: 'Ana Paula', whatsapp: '(11) 98765-4321', escritorio: 'Souza Advocacia' });
+  await webhook(confirmado(pedidosGateway.at(-1).subjectId, '5511987654321'));
+  assert.equal((await S('POST', `/api/auth/teste/${t.corpo.pedido}`, {})).status, 200);
+  assert.equal((await S('GET', '/api/eu')).status, 200);
+  assert.equal((await S('GET', '/api/admin/escritorios')).status, 401);
+});
+
+test('painel geral: número que não é admin não recebe código', async () => {
+  const r = await sessao()('POST', '/api/admin/codigo', { whatsapp: '11 98765-4321' });
+  assert.equal(r.status, 403);
+});
+
+test('painel geral: o código só vale se quem escreveu no WhatsApp for o admin', async () => {
+  const S = sessao();
+  const c = await S('POST', '/api/admin/codigo', { whatsapp: '(65) 99622-7110' });
+  assert.equal(c.status, 201);
+  const g = pedidosGateway.at(-1);
+  assert.equal((await S('POST', '/api/admin/entrar', { pedido: c.corpo.pedido, codigo: otpDe(g) })).status, 409); // falta enviar
+  await webhook(confirmado(g.subjectId, '5511987654321')); // outra pessoa mandou o código
+  assert.equal((await S('POST', '/api/admin/entrar', { pedido: c.corpo.pedido, codigo: otpDe(g) })).status, 401);
+  // pedido de login de escritório não abre o admin
+  const l = await S('POST', '/api/auth/whatsapp/codigo', { whatsapp: '65996227110' });
+  await webhook(confirmado(pedidosGateway.at(-1).subjectId, '5565996227110'));
+  assert.equal((await S('POST', '/api/admin/entrar', { pedido: l.corpo.pedido, codigo: '123456' })).status, 401);
+});
+
+test('painel geral: entra, vê escritórios, testes A/B e mexe no funil', async () => {
+  const S = sessao();
+  await entrarAdmin(S);
+  assert.match((await S('GET', '/api/admin/eu')).corpo.whatsapp, /\(65\) 99622-7110/);
+  // um teste da página B, ainda sem confirmar
+  const b = await sessao()('POST', '/api/auth/teste', { nome: 'Bruno Lima', whatsapp: '(21) 99876-5432', origem: 'b' });
+  assert.equal(b.status, 201);
+
+  const leads = (await S('GET', '/api/admin/leads')).corpo.leads;
+  const ana = leads.find((l) => l.nome === 'Ana Paula');
+  const bruno = leads.find((l) => l.nome === 'Bruno Lima');
+  assert.equal(ana.origem, 'a');
+  assert.equal(ana.situacao, 'teste');
+  assert.ok(ana.dias >= 13 && ana.dias <= 14);
+  assert.equal(bruno.origem, 'b');
+  assert.equal(bruno.situacao, 'pendente');
+
+  const res = (await S('GET', '/api/admin/resumo')).corpo;
+  assert.equal(res.ab.find((x) => x.origem === 'a').confirmados, 1);
+  assert.equal(res.ab.find((x) => x.origem === 'b').leads, 1);
+  assert.ok(res.escritorios.em_teste >= 1);
+
+  const esc = (await S('GET', '/api/admin/escritorios')).corpo.escritorios;
+  const souza = esc.find((e) => e.nome === 'Souza Advocacia');
+  assert.ok(souza.processos > 0, 'conta processos do escritório (RLS)');
+  assert.equal(souza.origem, 'a');
+
+  // funil: etapa, valor, próximo contato, nota
+  assert.equal((await S('PATCH', `/api/admin/leads/${ana.id}`, { etapa: 'negociacao', valor_mensal: '197,90', proximo_contato: '2026-12-20' })).status, 200);
+  assert.equal((await S('PATCH', `/api/admin/leads/${ana.id}`, { etapa: 'chutado' })).status, 400);
+  assert.equal((await S('POST', `/api/admin/leads/${ana.id}/notas`, { texto: 'Pediu desconto anual.' })).status, 201);
+  const det = (await S('GET', `/api/admin/leads/${ana.id}`)).corpo;
+  assert.equal(det.lead.etapa, 'negociacao');
+  assert.equal(det.lead.valor_mensal, 197.9);
+  assert.equal(det.lead.proximo_contato, '2026-12-20');
+  assert.equal(det.notas[0].texto, 'Pediu desconto anual.');
+
+  // lead à mão, e não dá para repetir o número
+  const m = await S('POST', '/api/admin/leads', { nome: 'Dr. Carlos', whatsapp: '(65) 98888-7777', etapa: 'contato' });
+  assert.equal(m.status, 201);
+  assert.equal((await S('POST', '/api/admin/leads', { nome: 'X', whatsapp: '65988887777' })).status, 409);
+  assert.equal((await S('DELETE', `/api/admin/leads/${ana.id}`, {})).status, 409); // lead de teste não se apaga
+  assert.equal((await S('DELETE', `/api/admin/leads/${m.corpo.id}`, {})).status, 200);
+
+  // escritório: virar cliente, estender, suspender (o dono sai na hora), reativar
+  assert.equal((await S('POST', `/api/admin/escritorios/${souza.id}/acao`, { acao: 'estender', dias: 7 })).status, 200);
+  const dono = sessao();
+  const cd = await dono('POST', '/api/auth/whatsapp/codigo', { whatsapp: '11987654321' });
+  const gd = pedidosGateway.at(-1);
+  await webhook(confirmado(gd.subjectId, '5511987654321'));
+  assert.equal((await dono('POST', '/api/auth/whatsapp/entrar', { pedido: cd.corpo.pedido, codigo: otpDe(gd) })).status, 200);
+  assert.equal((await S('POST', `/api/admin/escritorios/${souza.id}/acao`, { acao: 'suspender' })).status, 200);
+  assert.equal((await dono('GET', '/api/eu')).status, 401);
+  assert.equal((await S('POST', `/api/admin/escritorios/${souza.id}/acao`, { acao: 'cliente' })).status, 200);
+  const depois = (await S('GET', '/api/admin/leads')).corpo.leads.find((l) => l.id === ana.id);
+  assert.equal(depois.situacao, 'cliente');
+  assert.equal(depois.etapa, 'cliente');
+  assert.equal((await S('GET', '/api/admin/resumo')).corpo.mrr, 197.9);
+
+  assert.equal((await S('POST', '/api/admin/sair', {})).status, 200);
+  assert.equal((await S('GET', '/api/admin/resumo')).status, 401);
+});
+
+test('painel geral: senha reserva só com número de admin', async () => {
+  assert.equal((await sessao()('POST', '/api/admin/senha', { whatsapp: '11987654321', senha: 'senha-reserva-do-admin-123' })).status, 401);
+  assert.equal((await sessao()('POST', '/api/admin/senha', { whatsapp: '65996227110', senha: 'errada-errada-errada-1' })).status, 401);
+  const S = sessao();
+  assert.equal((await S('POST', '/api/admin/senha', { whatsapp: '65996227110', senha: 'senha-reserva-do-admin-123' })).status, 200);
+  assert.equal((await S('GET', '/api/admin/resumo')).status, 200);
+});
+
+test('painel geral: tirar o número de ADMIN_WHATSAPP derruba a sessão', async () => {
+  const S = sessao();
+  await entrarAdmin(S);
+  const antes = process.env.ADMIN_WHATSAPP;
+  process.env.ADMIN_WHATSAPP = '5511900000000';
+  assert.equal((await S('GET', '/api/admin/resumo')).status, 401);
+  process.env.ADMIN_WHATSAPP = antes;
+});

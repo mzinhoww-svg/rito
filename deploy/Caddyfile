@@ -46,6 +46,19 @@
 		file_server
 	}
 
+	# painel geral do revendedor (escritórios, testes A/B, funil de vendas); o login é na própria página (api/src/admin-geral.js)
+	redir /admin /admin/ 308
+	handle_path /admin/* {
+		header {
+			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+			X-Content-Type-Options "nosniff"
+			X-Robots-Tag "noindex, nofollow"
+			Cache-Control "no-cache"
+		}
+		root * /srv/rito/admin
+		file_server
+	}
+
 	handle_path /landing/* {
 		header {
 			Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-Du+OJKJSbdUgz5nrHeWWINvez6XKDDU/tyj/5c2uvwo='; style-src 'self'; img-src 'self' data: https:; connect-src 'self' https:; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
