@@ -332,3 +332,8 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--acao); outl
 .selo-s.atrasado { background: var(--perigo-suave); color: var(--perigo); }
 a.chip { text-decoration: none; display: inline-flex; align-items: center; }
 @media (max-width: 400px) { .grade-check { grid-template-columns: 1fr; } .barra-baixo .aba { font-size: 11px; } }
+/* cobrança online */
+.pequeno { font-size: 12.5px; }
+.quebra { overflow-wrap: anywhere; word-break: break-all; }
+.erro-link { margin: 8px 0 0; font-size: 13px; color: #9b1c1c; }
+#pagamento-status p { margin: 0 0 8px; }

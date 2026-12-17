@@ -14,6 +14,7 @@ import { excedeu, ipDe, cookieSeguro, criarSessao } from './auth.js';
 import { registrarAuditoria } from './auditoria.js';
 import { configAcesso, normalizarWhatsapp, mostrarNumero as mostrarNumeroWa, pedirCodigo } from './acesso-whatsapp.js';
 import { MODULOS_DESLIGAVEIS, modulosValidos, configPlataforma, limparCachePlataforma } from './plataforma.js';
+import { configPagamento, resumoPagamento, criarLinkPagamento, cancelarLinkPagamento, lerWebhookPagamento } from './pagamentos.js';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -220,7 +221,7 @@ const PAPEIS = ['dono', 'advogado', 'estagiario', 'secretaria'];
 const CAMPOS_USUARIO = 'id, nome, email, papel, oab, ativo, whatsapp, telefone, criado_em, ultimo_acesso';
 async function contaOu404(id) {
   const c = (await banco().query(`SELECT id, nome, ativo, teste_ate, criado_em, plano_id, valor_mensal, nota_admin, modulos_desligados, cupom_id,
-    to_char(cupom_desde, 'YYYY-MM-DD') AS cupom_desde, suspenso_por, avisado_em FROM contas WHERE id = $1`, [id])).rows[0];
+    to_char(cupom_desde, 'YYYY-MM-DD') AS cupom_desde, suspenso_por, avisado_em, documento FROM contas WHERE id = $1`, [id])).rows[0];
   if (!c) falha(404, 'Escritório não encontrado.');
   return { ...c, valor_mensal: num(c.valor_mensal) };
 }
@@ -251,7 +252,12 @@ async function fichaEscritorio(id) {
 async function editarConta(req, adm, id, c) {
   const antes = await contaOu404(id);
   const depois = { nome: antes.nome, ativo: antes.ativo, teste_ate: antes.teste_ate, plano_id: antes.plano_id, valor_mensal: antes.valor_mensal, nota_admin: antes.nota_admin,
-    modulos_desligados: antes.modulos_desligados, cupom_id: antes.cupom_id };
+    modulos_desligados: antes.modulos_desligados, cupom_id: antes.cupom_id, documento: antes.documento };
+  if ('documento' in c) {
+    const d = String(c.documento ?? '').replace(/\D/g, '');
+    if (d && d.length !== 11 && d.length !== 14) falha(400, 'CPF (11 números) ou CNPJ (14 números) inválido.');
+    depois.documento = d || null;
+  }
   if ('modulos_desligados' in c) depois.modulos_desligados = modulosValidos(c.modulos_desligados);
   if ('cupom_id' in c) {
     depois.cupom_id = inteiro(c.cupom_id, { campo: 'O cupom' });
@@ -273,8 +279,9 @@ async function editarConta(req, adm, id, c) {
   if (!dif) return { ok: true, mudou: false };
   await banco().query(`UPDATE contas SET nome = $2, ativo = $3, teste_ate = $4, plano_id = $5, valor_mensal = $6, nota_admin = $7, modulos_desligados = $8,
       cupom_id = $9, cupom_desde = CASE WHEN $9::int IS DISTINCT FROM cupom_id THEN (CASE WHEN $9::int IS NULL THEN NULL ELSE current_date END) ELSE cupom_desde END,
-      suspenso_por = CASE WHEN $3 THEN NULL WHEN ativo AND NOT $3 THEN 'admin' ELSE suspenso_por END WHERE id = $1`,
-    [id, depois.nome, depois.ativo, depois.teste_ate, depois.plano_id, depois.valor_mensal, depois.nota_admin, depois.modulos_desligados, depois.cupom_id]);
+      suspenso_por = CASE WHEN $3 THEN NULL WHEN ativo AND NOT $3 THEN 'admin' ELSE suspenso_por END,
+      pagamento_cliente_id = CASE WHEN $10::text IS DISTINCT FROM documento THEN NULL ELSE pagamento_cliente_id END, documento = $10 WHERE id = $1`,
+    [id, depois.nome, depois.ativo, depois.teste_ate, depois.plano_id, depois.valor_mensal, depois.nota_admin, depois.modulos_desligados, depois.cupom_id, depois.documento]);
   limparCachePlataforma(id);
   if (antes.ativo && !depois.ativo) await banco().query('DELETE FROM sessoes WHERE usuario_id IN (SELECT id FROM usuarios WHERE conta_id = $1)', [id]);
   if (!depois.teste_ate && antes.teste_ate) await banco().query("UPDATE admin_leads SET etapa = 'cliente', atualizado_em = now() WHERE conta_id = $1", [id]);
@@ -480,6 +487,7 @@ function cobranca(r) {
     valor: num(r.valor), desconto: num(r.desconto), total: Math.round((num(r.valor) - num(r.desconto)) * 100) / 100, vencimento: r.venc,
     situacao: r.situacao, atrasada, dias_atraso: atrasada ? Math.round((new Date(hojeBR()) - new Date(r.venc)) / 86400000) : 0,
     pago_em: r.pago, forma: r.forma, obs: r.obs, avisado_em: r.avisado_em, dono_nome: r.dono_nome, dono_whatsapp: r.dono_whatsapp,
+    provedor: r.provedor || null, link_pagamento: r.situacao === 'pendente' ? r.link_pagamento || null : null, link_erro: r.situacao === 'pendente' ? r.link_erro || null : null,
     dono_whatsapp_fmt: r.dono_whatsapp ? mostrarNumero(r.dono_whatsapp) : null };
 }
 const referenciaValida = (v) => {
@@ -495,6 +503,7 @@ async function gerarCobrancas(req, adm, c) {
     FROM contas c LEFT JOIN admin_planos p ON p.id = c.plano_id LEFT JOIN admin_leads l ON l.conta_id = c.id
     LEFT JOIN admin_cupons cp ON cp.id = c.cupom_id WHERE c.ativo AND c.teste_ate IS NULL`)).rows;
   let criadas = 0;
+  const novas = [];
   for (const k of contas) {
     const base = num(k.base);
     if (!base) continue;
@@ -502,9 +511,15 @@ async function gerarCobrancas(req, adm, c) {
     const r = await banco().query(`INSERT INTO admin_cobrancas (conta_id, referencia, valor, desconto, vencimento) VALUES ($1, $2, $3, $4, $5)
       ON CONFLICT (conta_id, referencia) WHERE situacao <> 'cancelado' DO NOTHING RETURNING id`, [k.id, ref, base, desc, `${ref}-${dia}`]);
     criadas += r.rowCount;
+    if (r.rowCount) novas.push(r.rows[0].id);
   }
   await registrar(req, adm, { acao: 'cobranca.gerar', entidade: 'cobranca', depois: { referencia: ref, criadas } });
-  return { ok: true, criadas, referencia: ref };
+  // cobrança online ligada: já cria o link de cada uma (o erro fica guardado na cobrança e aparece no painel)
+  let links = 0;
+  if (configPagamento().ativo) {
+    for (const id of novas) links += (await gerarLink(req, adm, id).then((x) => (x.link ? 1 : 0), () => 0));
+  }
+  return { ok: true, criadas, referencia: ref, links };
 }
 async function criarCobranca(req, adm, c) {
   const contaId = inteiro(c.conta_id, { campo: 'O escritório', obrigatorio: true });
@@ -559,10 +574,75 @@ async function editarCobranca(req, adm, id, c) {
     throw e;
   }
   if (dif) await registrar(req, adm, { acao: 'cobranca.editar', contaId: a.conta_id, entidade: 'cobranca', alvoId: id, ...dif });
+  // o link antigo não vale mais (valor, vencimento ou situação mudou): cancela no provedor para não pagarem duas vezes
+  if (antesR.externo_id && (d.situacao !== 'pendente' || d.valor !== antes.valor || d.desconto !== antes.desconto || d.vencimento !== antes.vencimento)) {
+    await descartarLink(req, adm, antesR, a.conta_id);
+  }
   if (avisado) await registrar(req, adm, { acao: 'aviso.whatsapp', contaId: a.conta_id, entidade: 'cobranca', alvoId: id, depois: { tipo: 'cobranca', referencia: a.referencia } });
   if (d.situacao !== 'pendente') await reativarSePagou(req, adm, a.conta_id);
   return { ok: true, mudou: true };
 }
+// ---------- cobrança online (Asaas ou Stripe; src/pagamentos.js) ----------
+async function descartarLink(req, adm, r, contaId) {
+  let erro = null;
+  await cancelarLinkPagamento(r.provedor, r.externo_id).catch((e) => { erro = e.message; });
+  await banco().query('UPDATE admin_cobrancas SET provedor = NULL, externo_id = NULL, link_pagamento = NULL, link_erro = NULL WHERE id = $1', [r.id]);
+  await registrar(req, adm, { acao: 'cobranca.link_cancelar', contaId, entidade: 'cobranca', alvoId: r.id,
+    antes: { provedor: r.provedor, externo_id: r.externo_id }, depois: erro ? { aviso: `não cancelou no provedor: ${erro}` } : null });
+}
+async function gerarLink(req, adm, id, { refazer = false } = {}) {
+  const cfg = configPagamento();
+  if (!cfg.ativo) falha(409, cfg.provedor ? `Cobrança online incompleta: falta ${cfg.faltando.join(', ')}.` : 'A cobrança online está desligada.');
+  const r = (await banco().query(`${SQL_COBRANCAS} WHERE b.id = $1`, [id])).rows[0];
+  if (!r) falha(404, 'Cobrança não encontrada.');
+  if (r.situacao !== 'pendente') falha(409, 'Só dá para gerar link de cobrança em aberto.');
+  if (r.link_pagamento && r.provedor === cfg.provedor && !refazer) return { ok: true, link: r.link_pagamento };
+  if (r.externo_id) await descartarLink(req, adm, r, r.conta_id);
+  const extra = (await banco().query(`SELECT c.documento, c.pagamento_cliente_id, (SELECT email FROM usuarios u WHERE u.conta_id = c.id AND u.papel = 'dono'
+      AND u.email NOT LIKE '%@teste.rito' ORDER BY u.id LIMIT 1) AS email FROM contas c WHERE c.id = $1`, [r.conta_id])).rows[0] || {};
+  const b = cobranca(r);
+  try {
+    const l = await criarLinkPagamento({ id, conta_id: r.conta_id, referencia: b.referencia, total: b.total, vencimento: b.vencimento, conta_nome: b.conta_nome,
+      documento: extra.documento, email: extra.email, whatsapp: r.dono_whatsapp, cliente_id: cfg.provedor === 'asaas' ? extra.pagamento_cliente_id : null }, cfg);
+    await banco().query('UPDATE admin_cobrancas SET provedor = $2, externo_id = $3, link_pagamento = $4, link_erro = NULL WHERE id = $1', [id, l.provedor, l.externo_id, l.link]);
+    if (l.cliente_id && l.cliente_id !== extra.pagamento_cliente_id) await banco().query('UPDATE contas SET pagamento_cliente_id = $2 WHERE id = $1', [r.conta_id, l.cliente_id]);
+    await registrar(req, adm, { acao: 'cobranca.link', contaId: r.conta_id, entidade: 'cobranca', alvoId: id, depois: { provedor: l.provedor, externo_id: l.externo_id } });
+    return { ok: true, link: l.link };
+  } catch (e) {
+    await banco().query('UPDATE admin_cobrancas SET link_erro = $2 WHERE id = $1', [id, String(e.message).slice(0, 300)]);
+    if (e.publico) falha(502, e.message);
+    throw e;
+  }
+}
+// aviso do provedor: POST /api/publico/pagamento/(asaas|stripe). Sem login; o provedor se identifica (token ou assinatura).
+export async function rotaWebhookPagamento(req, res, caminho, lerCru, responder) {
+  const m = caminho.match(/^\/api\/publico\/pagamento\/(asaas|stripe)$/);
+  if (!m) return false;
+  if (req.method !== 'POST') { responder(res, 404, { erro: 'Rota não encontrada.' }); return true; }
+  const cru = await lerCru(req, 256 * 1024);
+  let ev;
+  try {
+    ev = lerWebhookPagamento(m[1], req.headers, cru);
+  } catch (e) {
+    responder(res, e.status || 400, { erro: e.status === 404 ? 'Rota não encontrada.' : 'Não autorizado.' }); return true;
+  }
+  if (ev) await baixarPeloProvedor(m[1], ev);
+  responder(res, 200, { ok: true });
+  return true;
+}
+async function baixarPeloProvedor(provedor, ev) {
+  // acha pela referência (id da cobrança) e confere que o link é o mesmo; senão, pelo id no provedor
+  let r = ev.cobranca_id ? (await banco().query('SELECT * FROM admin_cobrancas WHERE id = $1', [ev.cobranca_id])).rows[0] : null;
+  if (r && ev.externo_id && r.externo_id && r.externo_id !== ev.externo_id) r = null;
+  if (!r && ev.externo_id) r = (await banco().query('SELECT * FROM admin_cobrancas WHERE provedor = $1 AND externo_id = $2', [provedor, ev.externo_id])).rows[0];
+  if (!r || r.situacao === 'pago') return;
+  const dia = /^\d{4}-\d{2}-\d{2}$/.test(ev.data || '') ? ev.data : hojeBR();
+  await banco().query(`UPDATE admin_cobrancas SET situacao = 'pago', pago_em = $2, forma = $3 WHERE id = $1`, [r.id, dia, ev.forma]);
+  await registrar(null, SISTEMA, { acao: 'cobranca.paga_online', contaId: r.conta_id, entidade: 'cobranca', alvoId: r.id,
+    antes: { situacao: r.situacao }, depois: { situacao: 'pago', forma: ev.forma, provedor } });
+  await reativarSePagou(null, SISTEMA, r.conta_id);
+}
+
 // suspensão automática: cobrança pendente vencida há mais de N dias (ajuste "suspender_apos_dias"; 0 = desligado)
 export async function cobrarAtrasados() {
   const n = lerConfig().suspender_apos_dias;
@@ -593,7 +673,7 @@ async function avisos() {
     .filter(estaParado).map(item('parado'));
   const cobr = (await q(`${SQL_COBRANCAS} WHERE b.situacao = 'pendente' AND b.vencimento <= current_date + 3 ORDER BY b.vencimento`)).map(cobranca)
     .map((b) => ({ tipo: b.atrasada ? 'cobranca_atrasada' : 'cobranca', conta_id: b.conta_id, cobranca_id: b.id, escritorio: b.conta_nome, pessoa: b.dono_nome,
-      whatsapp: b.dono_whatsapp, whatsapp_fmt: b.dono_whatsapp_fmt, valor: b.total, vencimento: b.vencimento, dias_atraso: b.dias_atraso, referencia: b.referencia, avisado_em: b.avisado_em }));
+      whatsapp: b.dono_whatsapp, whatsapp_fmt: b.dono_whatsapp_fmt, valor: b.total, vencimento: b.vencimento, dias_atraso: b.dias_atraso, referencia: b.referencia, avisado_em: b.avisado_em, link: b.link_pagamento }));
   const cfg = lerConfig();
   return { avisos: [...cobr.filter((a) => a.tipo === 'cobranca_atrasada'), ...vencendo, ...cobr.filter((a) => a.tipo === 'cobranca'), ...vencidos, ...parados],
     pix: cfg.pix_chave ? { chave: cfg.pix_chave, nome: cfg.pix_nome } : null };
@@ -774,7 +854,7 @@ export async function rotasAdmin(req, res, caminho, corpo, url) {
     return [200, { registro: rows.map((r) => ({ ...r, admin: mostrarNumero(r.admin) })) }];
   }
 
-  if (caminho === '/api/admin/config' && req.method === 'GET') return [200, { config: lerConfig() }];
+  if (caminho === '/api/admin/config' && req.method === 'GET') return [200, { config: lerConfig(), pagamento: resumoPagamento() }];
   if (caminho === '/api/admin/config' && req.method === 'PATCH') return [200, await editarConfig(req, adm, corpo || {})];
   if (caminho === '/api/admin/planos' && req.method === 'GET') return [200, { planos: (await banco().query(SQL_PLANOS)).rows.map(plano) }];
   if (caminho === '/api/admin/planos' && req.method === 'POST') return [201, await salvarPlano(req, adm, null, corpo || {})];
@@ -804,12 +884,14 @@ export async function rotasAdmin(req, res, caminho, corpo, url) {
   // cobranças
   if (caminho === '/api/admin/cobrancas' && req.method === 'GET') {
     const rows = (await banco().query(`${SQL_COBRANCAS} ORDER BY (b.situacao = 'pendente') DESC, b.vencimento DESC, b.id DESC LIMIT 1000`)).rows.map(cobranca);
-    return [200, { cobrancas: rows, pix: lerConfig().pix_chave ? { chave: lerConfig().pix_chave, nome: lerConfig().pix_nome } : null }];
+    return [200, { cobrancas: rows, pix: lerConfig().pix_chave ? { chave: lerConfig().pix_chave, nome: lerConfig().pix_nome } : null, pagamento: resumoPagamento() }];
   }
   if (caminho === '/api/admin/cobrancas' && req.method === 'POST') return [201, await criarCobranca(req, adm, corpo || {})];
   if (caminho === '/api/admin/cobrancas/gerar' && req.method === 'POST') return [200, await gerarCobrancas(req, adm, corpo || {})];
   const mCob = caminho.match(/^\/api\/admin\/cobrancas\/(\d{1,9})$/);
   if (mCob && req.method === 'PATCH') return [200, await editarCobranca(req, adm, Number(mCob[1]), corpo || {})];
+  const mLink = caminho.match(/^\/api\/admin\/cobrancas\/(\d{1,9})\/link$/);
+  if (mLink && req.method === 'POST') return [200, await gerarLink(req, adm, Number(mLink[1]), { refazer: corpo?.refazer === true })];
   // avisar hoje
   if (caminho === '/api/admin/avisos' && req.method === 'GET') return [200, await avisos()];
   if (caminho === '/api/admin/avisos/marcar' && req.method === 'POST') {

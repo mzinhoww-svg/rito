@@ -11,6 +11,7 @@ const ROTAS_SEM_LIMITE_GLOBAL = [
   '/api/integracao/',
   '/api/publico/webhook-whatsapp',
   '/api/publico/wa-acesso',
+  '/api/publico/pagamento/',
   '/api/coletor/agente/',
 ];
 
