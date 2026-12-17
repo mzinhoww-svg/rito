@@ -106,6 +106,7 @@
       else if (aba === 'funil') await carregarFunil();
       else if (aba === 'testes') await carregarTestes();
       else if (aba === 'escritorios') await carregarEscritorios();
+      else if (aba === 'ajustes') await carregarAjustes();
     } catch (e) { if (!$('#tela-app').hidden) toast(e.message); }
   }
 
@@ -204,7 +205,7 @@
   async function abrirFicha(id) {
     const dlg = $('#ficha');
     let r;
-    try { r = await api('GET', `leads/${id}`); } catch (e) { return toast(e.message); }
+    try { r = await api('GET', `leads/${id}`); await garantirPlanos(); } catch (e) { return toast(e.message); }
     const l = r.lead;
     $('#ficha-nome').textContent = l.nome || 'Sem nome';
     $('#ficha-esc').textContent = l.escritorio || l.conta_nome || (l.origem === 'manual' ? 'Lead criado à mão' : `Página ${l.origem.toUpperCase()}`);
@@ -217,6 +218,13 @@
         <label class="campo"><span class="rotulo">Valor mensal (R$)</span><input id="f-valor" inputmode="decimal" placeholder="197" value="${l.valor_mensal ?? ''}"></label>
         <label class="campo"><span class="rotulo">Próximo contato</span><input id="f-data" type="date" value="${esc(l.proximo_contato || '')}"></label>
       </div>
+      <div class="dupla">
+        <label class="campo"><span class="rotulo">Nome</span><input id="f-nome" maxlength="120" value="${esc(l.nome || '')}"></label>
+        <label class="campo"><span class="rotulo">Escritório</span><input id="f-escr" maxlength="120" value="${esc(l.escritorio || '')}"></label>
+      </div>
+      <label class="campo"><span class="rotulo">Plano de interesse</span><select id="f-plano"><option value="">Nenhum</option>${planosCache.filter((p) => p.ativo || p.id === l.plano_id).map((p) => `<option value="${p.id}" ${p.id === l.plano_id ? 'selected' : ''}>${esc(p.nome)} · ${reais(p.preco_mensal)}</option>`).join('')}</select></label>
+      <label class="campo" id="f-motivo-campo" ${l.etapa === 'perdido' || l.motivo_perda ? '' : 'hidden'}><span class="rotulo">Motivo da perda</span><input id="f-motivo" maxlength="200" list="motivos" placeholder="Preço, sem tempo, escolheu outro…" value="${esc(l.motivo_perda || '')}"></label>
+      <datalist id="motivos"><option value="Preço"><option value="Sem tempo para implantar"><option value="Escolheu outro sistema"><option value="Não respondeu"><option value="Escritório pequeno demais"></datalist>
       <dl class="info">
         <dt>Entrou</dt><dd>${dataBR(l.criado_em)}</dd>
         ${l.conta_id ? `<dt>Escritório</dt><dd>${esc(l.conta_nome || '')} (#${l.conta_id})</dd><dt>Último acesso</dt><dd>${quando(l.ultimo_acesso)}</dd>` : ''}
@@ -225,6 +233,7 @@
       <form id="f-nota" class="grupo"><label class="campo"><span class="rotulo">Nova nota</span><textarea id="f-nota-txt" maxlength="2000" placeholder="O que conversaram, objeções, próximo passo…"></textarea></label>
         <button class="botao" type="submit">Salvar nota</button></form>
       <ul class="notas">${r.notas.map((n) => `<li><time>${new Date(n.criado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</time>${esc(n.texto)}</li>`).join('')}</ul>
+      ${l.conta_id ? `<button class="botao" type="button" id="f-abrir-esc">Abrir a ficha do escritório</button>` : ''}
       ${l.origem === 'manual' ? '<button class="botao perigo" type="button" id="f-apagar">Apagar lead</button>' : ''}`;
     const salvar = async (dados, msg) => {
       try { await api('PATCH', `leads/${id}`, dados); toast(msg); await carregarFunil(); } catch (e) { toast(e.message); }
@@ -232,7 +241,14 @@
     $$('[data-set-etapa]', dlg).forEach((b) => b.addEventListener('click', async () => {
       $$('[data-set-etapa]', dlg).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
       await salvar({ etapa: b.dataset.setEtapa }, `Movido para ${nomeEtapa[b.dataset.setEtapa]}.`);
+      $('#f-motivo-campo').hidden = b.dataset.setEtapa !== 'perdido' && !$('#f-motivo').value;
+      if (b.dataset.setEtapa === 'perdido') $('#f-motivo').focus();
     }));
+    $('#f-nome').addEventListener('change', (e) => salvar({ nome: e.target.value }, 'Nome salvo.'));
+    $('#f-escr').addEventListener('change', (e) => salvar({ escritorio: e.target.value }, 'Escritório salvo.'));
+    $('#f-plano').addEventListener('change', (e) => salvar({ plano_id: e.target.value || null }, 'Plano salvo.'));
+    $('#f-motivo').addEventListener('change', (e) => salvar({ motivo_perda: e.target.value }, 'Motivo salvo.'));
+    $('#f-abrir-esc')?.addEventListener('click', () => { dlg.close(); abrirFichaEsc(l.conta_id); });
     $('#f-valor').addEventListener('change', (e) => salvar({ valor_mensal: e.target.value }, 'Valor salvo.'));
     $('#f-data').addEventListener('change', (e) => salvar({ proximo_contato: e.target.value || null }, 'Data salva.'));
     $('#f-nota').addEventListener('submit', async (e) => {
@@ -263,7 +279,11 @@
   let filtroT = 'todos';
   let leadsTeste = [];
   async function carregarTestes() {
-    const r = await api('GET', 'leads');
+    const [r, cfg] = await Promise.all([api('GET', 'leads'), api('GET', 'config')]);
+    const fx = $('#testes-config');
+    fx.classList.toggle('desligado', !cfg.config.teste_gratis);
+    fx.innerHTML = `<span>${cfg.config.teste_gratis ? `Teste grátis <b>aberto</b> · ${cfg.config.teste_dias} dias` : 'Teste grátis <b>fechado</b>: as páginas não criam teste novo'}</span>
+      <button class="botao pequeno" type="button" data-ir="ajustes">Mudar</button>`;
     leads = r.leads;
     leadsTeste = r.leads.filter((l) => l.origem === 'a' || l.origem === 'b').sort((a, b) => new Date(b.criado_em) - new Date(a.criado_em));
     desenharTestes();
@@ -286,6 +306,7 @@
     $$('#filtros-testes .chip').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
     desenharTestes();
   });
+  $('#testes-config').addEventListener('click', (e) => { if (e.target.closest('[data-ir]')) irPara('ajustes'); });
   $('#lista-testes').addEventListener('click', (e) => { const b = e.target.closest('[data-ficha]'); if (b) abrirFicha(Number(b.dataset.ficha)); });
 
   // ---------- escritórios ----------
@@ -305,13 +326,14 @@
     const qd = q.replace(/\D/g, '');
     const lista = q ? escs.filter((e) => [e.nome, e.dono_nome, e.dono_email].some((v) => String(v || '').toLowerCase().includes(q)) || (qd.length >= 3 && String(e.dono_whatsapp || '').includes(qd))) : escs;
     $('#lista-esc').innerHTML = lista.length ? lista.map((e) => `<li class="item">
-      <div class="item-cab"><div><div class="item-nome">${esc(e.nome)}</div>
+      <div class="item-cab"><div><button class="item-nome link-nome" type="button" data-ficha-esc="${e.id}">${esc(e.nome)}</button>
         <div class="item-sub">${esc(e.dono_nome || 'sem dono')}${e.dono_whatsapp_fmt ? ` · <span class="mono">${esc(e.dono_whatsapp_fmt)}</span>` : e.dono_email ? ` · ${esc(e.dono_email)}` : ''}</div></div>
         <span class="item-sub mono">#${e.id}</span></div>
-      <div class="item-selos">${seloEsc(e)}${e.origem === 'a' || e.origem === 'b' ? `<span class="selo-s ${e.origem}">Página ${e.origem.toUpperCase()}</span>` : ''}<span class="selo-s data">Entrou ${dataBR(e.criado_em)}</span></div>
+      <div class="item-selos">${seloEsc(e)}${e.plano_nome ? `<span class="selo-s">${esc(e.plano_nome)}${e.valor_mensal ? ` · ${reais(e.valor_mensal)}` : ''}</span>` : ''}${e.origem === 'a' || e.origem === 'b' ? `<span class="selo-s ${e.origem}">Página ${e.origem.toUpperCase()}</span>` : ''}<span class="selo-s data">Entrou ${dataBR(e.criado_em)}</span></div>
       <div class="numeros"><div><b>${e.processos ?? '–'}</b><span>processos</span></div><div><b>${e.clientes ?? '–'}</b><span>clientes</span></div><div><b>${e.usuarios}</b><span>usuários</span></div></div>
       <div class="item-sub">Último acesso: ${quando(e.ultimo_acesso)}</div>
       <div class="acoes">
+        <button class="botao pequeno primario" data-ficha-esc="${e.id}">Abrir ficha</button>
         ${e.situacao !== 'cliente' && e.situacao !== 'suspenso' ? `<button class="botao pequeno" data-acao="estender" data-id="${e.id}">+7 dias de teste</button><button class="botao pequeno" data-acao="cliente" data-id="${e.id}">Virou cliente</button>` : ''}
         ${e.situacao === 'cliente' ? `<button class="botao pequeno" data-acao="voltar_teste" data-id="${e.id}">Voltar para teste</button>` : ''}
         ${e.situacao === 'suspenso' ? `<button class="botao pequeno" data-acao="reativar" data-id="${e.id}">Reativar</button>` : `<button class="botao pequeno perigo" data-acao="suspender" data-id="${e.id}">Suspender</button>`}
@@ -327,6 +349,7 @@
     reativar: (n) => `Reativar ${n}?`,
   };
   $('#lista-esc').addEventListener('click', async (ev) => {
+    const f = ev.target.closest('[data-ficha-esc]'); if (f) return abrirFichaEsc(Number(f.dataset.fichaEsc));
     const b = ev.target.closest('[data-acao]'); if (!b) return;
     const e = escs.find((x) => x.id === Number(b.dataset.id));
     if (!confirm(PERGUNTA[b.dataset.acao](e?.nome || 'este escritório'))) return;
@@ -334,12 +357,241 @@
     try { await api('POST', `escritorios/${b.dataset.id}/acao`, { acao: b.dataset.acao, dias: 7 }); toast('Feito.'); await carregarEscritorios(); } catch (err) { toast(err.message); b.disabled = false; }
   });
 
+
+  // ---------- registro (log) ----------
+  const ACOES = {
+    'escritorio.editar': 'Editou o escritório', 'escritorio.estender': 'Deu mais dias de teste', 'escritorio.cliente': 'Marcou como cliente pagante',
+    'escritorio.voltar_teste': 'Voltou para teste', 'escritorio.suspender': 'Suspendeu o escritório', 'escritorio.reativar': 'Reativou o escritório',
+    'escritorio.entrar_como': 'Entrou no escritório como', 'usuario.editar': 'Editou um usuário', 'usuario.encerrar_sessoes': 'Encerrou as sessões de um usuário',
+    'ajustes.editar': 'Mudou os ajustes avançados', 'lead.editar': 'Editou um lead', 'lead.criar': 'Criou um lead', 'lead.apagar': 'Apagou um lead',
+    'lead.nota': 'Escreveu nota num lead', 'plano.criar': 'Criou um plano', 'plano.editar': 'Editou um plano', 'plano.apagar': 'Apagou um plano',
+    'config.editar': 'Mudou os ajustes da plataforma',
+  };
+  const CAMPOS = {
+    nome: 'Nome', ativo: 'Ativo', teste_ate: 'Teste até', plano_id: 'Plano', valor_mensal: 'Valor mensal', nota_admin: 'Nota interna', email: 'E-mail',
+    papel: 'Papel', oab: 'OAB', telefone: 'Telefone', whatsapp: 'WhatsApp', etapa: 'Etapa', escritorio: 'Escritório', proximo_contato: 'Próximo contato',
+    motivo_perda: 'Motivo da perda', preco_mensal: 'Preço', limite_usuarios: 'Máx. usuários', limite_processos: 'Máx. processos', descricao: 'Descrição',
+    ordem: 'Ordem', teste_gratis: 'Teste grátis aberto', teste_dias: 'Dias de teste', cadastro_aberto: 'Cadastro aberto', sessoes_encerradas: 'Sessões encerradas',
+    usuario: 'Usuário', texto: 'Texto',
+  };
+  const PAPEIS = [['dono', 'Responsável'], ['advogado', 'Advogado(a)'], ['estagiario', 'Estagiário(a)'], ['secretaria', 'Secretaria']];
+  const nomePapel = Object.fromEntries(PAPEIS);
+  function valorReg(k, v) {
+    if (v === null || v === undefined || v === '') return '—';
+    if (typeof v === 'boolean') return v ? 'sim' : 'não';
+    if (k === 'teste_ate') return new Date(v).toLocaleDateString('pt-BR');
+    if (k === 'etapa') return nomeEtapa[v] || v;
+    if (k === 'papel') return nomePapel[v] || v;
+    if (k === 'plano_id') return planosCache.find((p) => p.id === v)?.nome || `plano #${v}`;
+    if (k === 'valor_mensal' || k === 'preco_mensal') return reais(v);
+    if (typeof v === 'object') { const j = JSON.stringify(v); return j.length > 80 ? `${j.slice(0, 80)}…` : j; }
+    const t = String(v); return t.length > 120 ? `${t.slice(0, 120)}…` : t;
+  }
+  function itemRegistro(r, comConta = true) {
+    const a = r.antes || {}; const d = r.depois || {};
+    let linhas;
+    if (r.acao === 'ajustes.editar') {
+      const ch = [...new Set([...Object.keys(a), ...Object.keys(d)])].filter((k) => JSON.stringify(a[k]) !== JSON.stringify(d[k]));
+      linhas = ch.slice(0, 8).map((k) => `<li><b>${esc(k)}</b>: <s>${esc(valorReg(k, a[k]))}</s> → ${esc(valorReg(k, d[k]))}</li>`);
+    } else {
+      linhas = [...new Set([...Object.keys(d), ...Object.keys(a)])].map((k) => (k in a && k in d
+        ? `<li><b>${esc(CAMPOS[k] || k)}</b>: <s>${esc(valorReg(k, a[k]))}</s> → ${esc(valorReg(k, d[k]))}</li>`
+        : `<li><b>${esc(CAMPOS[k] || k)}</b>: ${esc(valorReg(k, k in d ? d[k] : a[k]))}</li>`));
+    }
+    const quem = comConta && r.conta_nome ? ` <span class="alvo">· ${esc(r.conta_nome)}</span>` : '';
+    return `<li><time>${new Date(r.criado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}${r.admin ? ` · ${esc(r.admin)}` : ''}</time>
+      <b>${esc(ACOES[r.acao] || r.acao)}</b>${quem}${linhas.length ? `<ul class="mudancas">${linhas.join('')}</ul>` : ''}</li>`;
+  }
+
+  // ---------- planos ----------
+  let planosCache = [];
+  let planosCarregados = false;
+  async function garantirPlanos(forcar = false) {
+    if (planosCarregados && !forcar) return planosCache;
+    planosCache = (await api('GET', 'planos')).planos; planosCarregados = true;
+    return planosCache;
+  }
+
+  // ---------- ficha do escritório ----------
+  const situacaoTxt = (c) => ({ cliente: 'Pagante', suspenso: 'Suspenso', vencido: 'Teste vencido', teste: `Em teste · ${c.dias} dia${c.dias === 1 ? '' : 's'}` }[c.situacao] || c.situacao);
+  const limite = (n, max) => (max ? `<span class="limite ${n > max ? 'estourou' : ''}">de ${max}</span>` : '');
+  async function abrirFichaEsc(id) {
+    const dlg = $('#ficha-escritorio');
+    let f;
+    try { [f] = await Promise.all([api('GET', `escritorios/${id}`), garantirPlanos()]); } catch (e) { return toast(e.message); }
+    const c = f.conta;
+    const pl = f.planos.find((p) => p.id === c.plano_id);
+    const ativos = f.usuarios.filter((u) => u.ativo).length;
+    const dono = f.usuarios.find((u) => u.papel === 'dono' && u.whatsapp);
+    $('#fe-sobre').textContent = `#${c.id} · ${situacaoTxt(c)}`;
+    $('#fe-nome').textContent = c.nome;
+    const testeAte = c.teste_ate ? new Date(c.teste_ate).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }) : '';
+    $('#fe-corpo').innerHTML = `
+      <div class="linha-acoes">
+        <button class="botao primario" type="button" id="fe-entrar">Entrar no escritório</button>
+        ${dono ? `<a class="botao wa" href="https://wa.me/${esc(dono.whatsapp)}" target="_blank" rel="noopener">WhatsApp do responsável</a>` : ''}
+        ${f.lead ? `<button class="botao" type="button" id="fe-lead">Ver no funil</button>` : ''}
+      </div>
+      <div class="numeros quatro">
+        <div><b>${f.numeros.processos}</b><span>processos</span>${limite(f.numeros.processos, pl?.limite_processos)}</div>
+        <div><b>${f.numeros.clientes}</b><span>clientes</span></div>
+        <div><b>${f.numeros.prazos}</b><span>prazos</span></div>
+        <div><b>${ativos}</b><span>usuários</span>${limite(ativos, pl?.limite_usuarios)}</div>
+      </div>
+
+      <form class="secao-ficha form" id="fe-dados">
+        <h3>Dados e cobrança</h3>
+        <label class="campo"><span class="rotulo">Nome do escritório</span><input name="nome" required maxlength="120" value="${esc(c.nome)}"></label>
+        <div class="dupla">
+          <label class="campo"><span class="rotulo">Plano</span><select name="plano_id"><option value="">Sem plano</option>${f.planos.map((p) => `<option value="${p.id}" ${p.id === c.plano_id ? 'selected' : ''}>${esc(p.nome)}${p.ativo ? '' : ' (fora de venda)'}</option>`).join('')}</select></label>
+          <label class="campo"><span class="rotulo">Valor (R$/mês)</span><input name="valor_mensal" inputmode="decimal" placeholder="${pl ? `do plano: ${pl.preco_mensal}` : 'ex.: 197'}" value="${c.valor_mensal ?? ''}"></label>
+        </div>
+        <div class="dupla">
+          <label class="campo"><span class="rotulo">Teste até</span><input name="teste_ate" type="date" value="${esc(testeAte)}"></label>
+          <div class="campo"><span class="rotulo">&nbsp;</span><button class="botao" type="button" id="fe-pagante">${c.teste_ate ? 'Virou pagante' : 'Já é pagante'}</button></div>
+        </div>
+        <p class="mudo">Data vazia = cliente pagante (o teste não vence).</p>
+        <label class="troca"><input type="checkbox" name="ativo" ${c.ativo ? 'checked' : ''}><span><b>Escritório ativo</b><small>Desligado, ninguém do escritório entra e quem estiver dentro sai na hora.</small></span></label>
+        <label class="campo"><span class="rotulo">Nota interna (só você vê)</span><textarea name="nota_admin" maxlength="2000" placeholder="Combinados, forma de pagamento, contato do financeiro…">${esc(c.nota_admin || '')}</textarea></label>
+        <button class="botao primario" type="submit">Salvar dados</button>
+      </form>
+
+      <div class="secao-ficha">
+        <h3>Usuários (${f.usuarios.length})</h3>
+        ${f.usuarios.map((u) => `<details class="usuario" data-uid="${u.id}">
+          <summary><div><div class="u-nome">${esc(u.nome)}</div><div class="u-sub">${esc(nomePapel[u.papel] || u.papel)}${u.ativo ? '' : ' · desativado'} · ${u.ultimo_acesso ? `entrou ${quando(u.ultimo_acesso)}` : 'nunca entrou'}${u.sessoes ? ` · ${u.sessoes} sessão(ões) aberta(s)` : ''}</div></div></summary>
+          <form class="form" data-form-u="${u.id}">
+            <div class="dupla">
+              <label class="campo"><span class="rotulo">Nome</span><input name="nome" required maxlength="120" value="${esc(u.nome)}"></label>
+              <label class="campo"><span class="rotulo">Papel</span><select name="papel">${PAPEIS.map(([k, r]) => `<option value="${k}" ${k === u.papel ? 'selected' : ''}>${r}</option>`).join('')}</select></label>
+            </div>
+            <label class="campo"><span class="rotulo">E-mail${u.email_ficticio ? ' (criado pelo WhatsApp)' : ''}</span><input name="email" type="email" maxlength="200" value="${esc(u.email)}"></label>
+            <div class="dupla">
+              <label class="campo"><span class="rotulo">WhatsApp</span><input name="whatsapp" type="tel" inputmode="tel" value="${esc(u.whatsapp || '')}"></label>
+              <label class="campo"><span class="rotulo">Telefone</span><input name="telefone" type="tel" maxlength="30" value="${esc(u.telefone || '')}"></label>
+            </div>
+            <label class="campo"><span class="rotulo">OAB</span><input name="oab" maxlength="30" value="${esc(u.oab || '')}"></label>
+            <label class="troca"><input type="checkbox" name="ativo" ${u.ativo ? 'checked' : ''}><span><b>Usuário ativo</b><small>Desligado, a pessoa não entra mais.</small></span></label>
+            <div class="linha-acoes">
+              <button class="botao primario pequeno" type="submit">Salvar</button>
+              <button class="botao pequeno" type="button" data-sessoes="${u.id}" ${u.sessoes ? '' : 'disabled'}>Encerrar sessões</button>
+              <button class="botao pequeno" type="button" data-entrar-u="${u.id}" ${u.ativo && c.ativo ? '' : 'disabled'}>Entrar como ${esc(primeiro(u.nome))}</button>
+            </div>
+          </form></details>`).join('')}
+      </div>
+
+      <details class="secao-ficha avancado">
+        <summary>Ajustes avançados do escritório (JSON)</summary>
+        <p class="mudo">Tudo o que o escritório configurou nos Ajustes dele (WhatsApp, IA, modelos, horários…). Mexa com cuidado: fica registrado com o antes e o depois.</p>
+        <textarea class="json" id="fe-json" spellcheck="false" autocapitalize="off">${esc(JSON.stringify(f.ajustes, null, 2))}</textarea>
+        <button class="botao" type="button" id="fe-salvar-json">Salvar ajustes avançados</button>
+      </details>
+
+      <div class="secao-ficha">
+        <h3>Registro deste escritório</h3>
+        ${f.registro.length ? `<ul class="registro">${f.registro.map((r) => itemRegistro(r, false)).join('')}</ul>` : '<p class="mudo">Nada mudado pelo painel ainda.</p>'}
+      </div>`;
+
+    const recarregar = async (msg) => { toast(msg); await abrirFichaEsc(id); if (abaAtual === 'escritorios') carregarEscritorios().catch(() => {}); };
+    $('#fe-dados').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const d = new FormData(ev.target);
+      const corpo = { nome: d.get('nome'), plano_id: d.get('plano_id') || null, valor_mensal: d.get('valor_mensal'), ativo: d.get('ativo') === 'on', nota_admin: d.get('nota_admin') };
+      // a data só vai se mudou (senão cada salvamento empurraria o fim do teste para o fim do dia)
+      if ((d.get('teste_ate') || '') !== testeAte) corpo.teste_ate = d.get('teste_ate') || null;
+      if (c.ativo && !corpo.ativo && !confirm(`Desativar ${c.nome}? Ninguém do escritório consegue entrar até você ligar de novo.`)) return;
+      try { const r = await api('PATCH', `escritorios/${id}`, corpo); await recarregar(r.mudou ? 'Salvo e registrado.' : 'Nada mudou.'); } catch (e) { toast(e.message); }
+    });
+    $('#fe-pagante').addEventListener('click', () => { $('#fe-dados [name=teste_ate]').value = ''; toast('Data limpa. Toque em Salvar dados.'); });
+    $$('[data-form-u]', dlg).forEach((form) => form.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const d = new FormData(form);
+      const corpo = { nome: d.get('nome'), papel: d.get('papel'), email: d.get('email'), whatsapp: d.get('whatsapp') || null,
+        telefone: d.get('telefone'), oab: d.get('oab'), ativo: d.get('ativo') === 'on' };
+      try { const r = await api('PATCH', `escritorios/${id}/usuarios/${form.dataset.formU}`, corpo); await recarregar(r.mudou ? 'Usuário salvo e registrado.' : 'Nada mudou.'); } catch (e) { toast(e.message); }
+    }));
+    $$('[data-sessoes]', dlg).forEach((b) => b.addEventListener('click', async () => {
+      try { const r = await api('DELETE', `escritorios/${id}/usuarios/${b.dataset.sessoes}/sessoes`); await recarregar(`${r.encerradas} sessão(ões) encerrada(s).`); } catch (e) { toast(e.message); }
+    }));
+    const entrar = async (uid) => {
+      const u = uid ? f.usuarios.find((x) => x.id === uid) : null;
+      if (!confirm(`Entrar no Rito do escritório ${c.nome}${u ? ` como ${u.nome}` : ' como o responsável'}?\n\nAbre numa aba nova, fica no registro e troca o login do Rito deste navegador (se você tiver um).`)) return;
+      const aba = window.open('about:blank', '_blank');
+      try { await api('POST', `escritorios/${id}/entrar`, uid ? { usuario_id: uid } : {}); if (aba) aba.location.href = '/'; else location.href = '/'; } catch (e) { aba?.close(); toast(e.message); }
+    };
+    $('#fe-entrar').addEventListener('click', () => entrar(null));
+    $$('[data-entrar-u]', dlg).forEach((b) => b.addEventListener('click', () => entrar(Number(b.dataset.entrarU))));
+    $('#fe-lead')?.addEventListener('click', () => { dlg.close(); abrirFicha(f.lead.id); });
+    $('#fe-salvar-json').addEventListener('click', async () => {
+      let dados;
+      try { dados = JSON.parse($('#fe-json').value); } catch { return toast('O JSON está com erro de digitação.'); }
+      if (!confirm('Salvar os ajustes avançados deste escritório?')) return;
+      try { await api('PUT', `escritorios/${id}/ajustes`, { dados }); await recarregar('Ajustes salvos e registrados.'); } catch (e) { toast(e.message); }
+    });
+    if (!dlg.open) dlg.showModal();
+  }
+
+  // ---------- aba ajustes ----------
+  async function carregarAjustes() {
+    const [, cfg, reg] = await Promise.all([garantirPlanos(true), api('GET', 'config'), api('GET', 'registro')]);
+    desenharPlanos();
+    const fc = $('#form-config');
+    fc.teste_gratis.checked = cfg.config.teste_gratis; fc.teste_dias.value = cfg.config.teste_dias; fc.cadastro_aberto.checked = cfg.config.cadastro_aberto;
+    $('#registro-qtd').textContent = reg.registro.length ? `${reg.registro.length} mudança${reg.registro.length === 1 ? '' : 's'}` : '';
+    $('#lista-registro').innerHTML = reg.registro.length ? reg.registro.map((r) => itemRegistro(r)).join('') : '<li class="mudo">Nada mudado pelo painel ainda.</li>';
+  }
+  function desenharPlanos() {
+    $('#lista-planos').innerHTML = planosCache.length ? planosCache.map((p) => `<li class="item plano-item">
+      <div class="item-cab"><div><button class="item-nome link-nome" type="button" data-plano="${p.id}">${esc(p.nome)}</button>
+        <div class="item-sub">${p.limite_usuarios ? `até ${p.limite_usuarios} usuários` : 'usuários sem limite'} · ${p.limite_processos ? `até ${p.limite_processos} processos` : 'processos sem limite'}</div></div>
+        <span class="preco">${reais(p.preco_mensal)}/mês</span></div>
+      ${p.descricao ? `<div class="item-sub">${esc(p.descricao)}</div>` : ''}
+      <div class="item-selos">${p.ativo ? '<span class="selo-s cliente">À venda</span>' : '<span class="selo-s">Fora de venda</span>'}<span class="selo-s">${p.escritorios} escritório${p.escritorios === 1 ? '' : 's'}</span></div>
+      <div class="acoes"><button class="botao pequeno" data-plano="${p.id}">Editar</button></div></li>`).join('')
+      : '<li class="vazio">Nenhum plano ainda. Crie o primeiro para usar nos escritórios e no funil.</li>';
+  }
+  let planoEditando = null;
+  function abrirPlano(p) {
+    planoEditando = p ? p.id : null;
+    const fp = $('#form-plano'); fp.reset();
+    $('#plano-titulo').textContent = p ? `Plano ${p.nome}` : 'Novo plano';
+    if (p) {
+      fp.nome.value = p.nome; fp.preco_mensal.value = p.preco_mensal; fp.limite_usuarios.value = p.limite_usuarios ?? '';
+      fp.limite_processos.value = p.limite_processos ?? ''; fp.descricao.value = p.descricao || ''; fp.ordem.value = p.ordem; fp.ativo.checked = p.ativo;
+    }
+    $('#apagar-plano').hidden = !p || p.escritorios > 0;
+    $('#dlg-plano').showModal();
+  }
+  $('#novo-plano').addEventListener('click', () => abrirPlano(null));
+  $('#lista-planos').addEventListener('click', (e) => { const b = e.target.closest('[data-plano]'); if (b) abrirPlano(planosCache.find((p) => p.id === Number(b.dataset.plano))); });
+  $('#form-plano').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const corpo = { nome: f.get('nome'), preco_mensal: f.get('preco_mensal'), limite_usuarios: f.get('limite_usuarios') || null,
+      limite_processos: f.get('limite_processos') || null, descricao: f.get('descricao'), ordem: f.get('ordem') || 0, ativo: f.get('ativo') === 'on' };
+    try {
+      await api(planoEditando ? 'PATCH' : 'POST', planoEditando ? `planos/${planoEditando}` : 'planos', corpo);
+      $('#dlg-plano').close(); toast('Plano salvo e registrado.'); carregarAjustes();
+    } catch (err) { toast(err.message); }
+  });
+  $('#apagar-plano').addEventListener('click', async () => {
+    if (!planoEditando || !confirm('Apagar este plano?')) return;
+    try { await api('DELETE', `planos/${planoEditando}`); $('#dlg-plano').close(); toast('Plano apagado.'); carregarAjustes(); } catch (err) { toast(err.message); }
+  });
+  $('#form-config').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fc = e.target;
+    const corpo = { teste_gratis: fc.teste_gratis.checked, teste_dias: Number(fc.teste_dias.value), cadastro_aberto: fc.cadastro_aberto.checked };
+    if (corpo.cadastro_aberto && !confirm('Abrir o cadastro com e-mail e senha? Qualquer pessoa vai poder criar um escritório sem passar pelo WhatsApp.')) return;
+    try { const r = await api('PATCH', 'config', corpo); toast(r.mudou ? 'Ajustes salvos. Já valem agora.' : 'Nada mudou.'); carregarAjustes(); } catch (err) { toast(err.message); }
+  });
+
   // ---------- início ----------
   async function iniciar() {
     try { await api('GET', 'eu'); } catch { return; }
     $('#tela-entrar').hidden = true; $('#tela-app').hidden = false; erroEntrar();
     const h = location.hash.slice(1);
-    irPara(['visao', 'funil', 'testes', 'escritorios'].includes(h) ? h : 'visao');
+    irPara(['visao', 'funil', 'testes', 'escritorios', 'ajustes'].includes(h) ? h : 'visao');
   }
   // volta para o app (iPhone deixa a aba no fundo enquanto a pessoa está no WhatsApp): recarrega a seção
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#tela-app').hidden) carregar(abaAtual); });

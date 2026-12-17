@@ -66,6 +66,7 @@
         <button class="aba" data-aba="funil">Funil</button>
         <button class="aba" data-aba="testes">Testes grátis</button>
         <button class="aba" data-aba="escritorios">Escritórios</button>
+        <button class="aba" data-aba="ajustes">Ajustes</button>
       </nav>
       <button id="sair" class="botao fantasma pequeno" type="button">Sair</button>
     </header>
@@ -108,6 +109,7 @@
           <h1 class="titulo">Testes grátis<span class="ponto">.</span></h1>
           <p class="sub">Quem pediu o teste em <span class="nowrap">/conheca/ (A)</span> e <span class="nowrap">/conheca-b/ (B)</span>.</p>
         </div>
+        <div class="faixa" id="testes-config"></div>
         <div class="filtros" id="filtros-testes" role="group" aria-label="Filtrar testes">
           <button class="chip" data-f="todos" aria-pressed="true">Todos</button>
           <button class="chip" data-f="a" aria-pressed="false">Página A</button>
@@ -129,6 +131,31 @@
         <div class="busca"><input id="busca-esc" type="search" placeholder="Buscar escritório, dono ou número" aria-label="Buscar escritório"></div>
         <ul class="lista" id="lista-esc"></ul>
       </section>
+
+      <!-- ajustes: planos, teste grátis, registro -->
+      <section id="aba-ajustes" class="secao" hidden>
+        <div class="moldura">
+          <p class="sobrelinha">Plataforma</p>
+          <h1 class="titulo">Ajustes<span class="ponto">.</span></h1>
+          <p class="sub">Planos, teste grátis, cadastro e o registro de tudo o que foi mudado aqui.</p>
+        </div>
+
+        <div class="cab-secao"><h2 class="h2 sem-margem">Planos</h2><button id="novo-plano" class="botao pequeno" type="button">+ Plano</button></div>
+        <p class="mudo">O preço do plano entra na receita mensal de cada escritório pagante (a não ser que o escritório tenha um valor combinado).</p>
+        <ul class="lista" id="lista-planos"></ul>
+
+        <h2 class="h2">Teste grátis e cadastro</h2>
+        <form id="form-config" class="bloco form">
+          <label class="troca"><input type="checkbox" name="teste_gratis"><span><b>Teste grátis aberto</b><small>Desligado, as páginas de vendas não criam teste novo.</small></span></label>
+          <label class="campo"><span class="rotulo">Dias de teste para quem entra</span><input name="teste_dias" type="number" inputmode="numeric" min="1" max="90" required></label>
+          <label class="troca"><input type="checkbox" name="cadastro_aberto"><span><b>Cadastro aberto com e-mail e senha</b><small>Ligado, qualquer pessoa cria escritório pela tela de cadastro, sem passar pelo WhatsApp.</small></span></label>
+          <button class="botao primario" type="submit">Salvar ajustes</button>
+        </form>
+
+        <div class="cab-secao"><h2 class="h2 sem-margem">Registro</h2><span class="mudo" id="registro-qtd"></span></div>
+        <p class="mudo">Toda mudança feita neste painel, com quem fez, quando e o que era antes.</p>
+        <ul class="registro" id="lista-registro"></ul>
+      </section>
     </main>
 
     <nav class="barra-baixo" aria-label="Seções">
@@ -136,6 +163,7 @@
       <button class="aba" data-aba="funil"><span class="ic" aria-hidden="true">▤</span>Funil</button>
       <button class="aba" data-aba="testes"><span class="ic" aria-hidden="true">◇</span>Testes</button>
       <button class="aba" data-aba="escritorios"><span class="ic" aria-hidden="true">▦</span>Escritórios</button>
+      <button class="aba" data-aba="ajustes"><span class="ic" aria-hidden="true">⚙</span>Ajustes</button>
     </nav>
   </div>
 
@@ -149,6 +177,39 @@
       <button class="botao fantasma icone" value="fechar" aria-label="Fechar">✕</button>
     </form>
     <div class="ficha-corpo" id="ficha-corpo"></div>
+  </dialog>
+
+  <!-- ficha do escritório -->
+  <dialog id="ficha-escritorio" class="folha-baixo larga" aria-labelledby="fe-nome">
+    <form method="dialog" class="ficha-topo">
+      <div>
+        <p class="sobrelinha" id="fe-sobre"></p>
+        <h2 class="h2 sem-margem" id="fe-nome"></h2>
+      </div>
+      <button class="botao fantasma icone" value="fechar" aria-label="Fechar">✕</button>
+    </form>
+    <div class="ficha-corpo" id="fe-corpo"></div>
+  </dialog>
+
+  <!-- plano -->
+  <dialog id="dlg-plano" class="folha-baixo" aria-labelledby="plano-titulo">
+    <form method="dialog" class="ficha-topo">
+      <h2 class="h2 sem-margem" id="plano-titulo">Plano</h2>
+      <button class="botao fantasma icone" value="fechar" aria-label="Fechar">✕</button>
+    </form>
+    <form id="form-plano" class="ficha-corpo form" novalidate>
+      <label class="campo"><span class="rotulo">Nome</span><input name="nome" required maxlength="60" autocomplete="off" placeholder="Profissional"></label>
+      <label class="campo"><span class="rotulo">Preço por mês (R$)</span><input name="preco_mensal" inputmode="decimal" placeholder="197"></label>
+      <div class="dupla">
+        <label class="campo"><span class="rotulo">Máx. usuários</span><input name="limite_usuarios" type="number" inputmode="numeric" min="1" placeholder="sem limite"></label>
+        <label class="campo"><span class="rotulo">Máx. processos</span><input name="limite_processos" type="number" inputmode="numeric" min="1" placeholder="sem limite"></label>
+      </div>
+      <label class="campo"><span class="rotulo">Descrição (o que inclui)</span><textarea name="descricao" maxlength="500"></textarea></label>
+      <label class="campo"><span class="rotulo">Ordem na lista</span><input name="ordem" type="number" inputmode="numeric" min="0" max="1000" value="0"></label>
+      <label class="troca"><input type="checkbox" name="ativo" checked><span><b>Plano à venda</b><small>Desligado, some da lista de planos dos escritórios (quem já tem continua).</small></span></label>
+      <button class="botao primario grande" type="submit">Salvar plano</button>
+      <button class="botao perigo" type="button" id="apagar-plano" hidden>Apagar plano</button>
+    </form>
   </dialog>
 
   <!-- novo lead -->
