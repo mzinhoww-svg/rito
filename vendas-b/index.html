@@ -14,8 +14,8 @@
   <link rel="icon" href="balanca.svg" type="image/svg+xml">
   <link rel="preload" href="fontes/caslon-bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fontes/figtree.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="estilo.css?v=3">
-  <script src="pagina.js?v=3" defer></script>
+  <link rel="stylesheet" href="estilo.css?v=4">
+  <script src="pagina.js?v=4" defer></script>
 </head>
 <body>
   <a class="pular" href="#teste">Pular para o teste grátis</a>
@@ -37,13 +37,30 @@
 
   <main>
     <section class="topo" id="topo">
-        <div class="topo-texto">
-          <h1>A turma que não deixa <span class="carimbo">prazo</span> passar.</h1>
-          <p class="topo-sub">O sistema do seu escritório de advocacia: prazos, intimações, processos, WhatsApp, honorários e o site, num lugar só. Cada parte tem alguém da turma tomando conta.</p>
+      <div class="topo-texto">
+        <h1>A turma que não deixa <span class="carimbo">prazo</span> passar.</h1>
+        <p class="topo-sub">Prazos, intimações, processos, WhatsApp e honorários do seu escritório num lugar só. E uma turma cuidando de cada parte.</p>
+        <div class="topo-acoes">
+          <a class="botao botao-cheio botao-grande" href="#teste">Testar 14 dias grátis</a>
+          <a class="link-seta" href="#turma">Ver a turma trabalhando</a>
         </div>
+        <ul class="topo-garantias">
+          <li>Sem cartão de crédito</li>
+          <li>Acesso pelo WhatsApp em segundos</li>
+          <li>Escritório de exemplo já montado</li>
+        </ul>
+      </div>
 
       <!-- o palco: a turma entra andando e fica olhando para quem visita -->
       <div class="palco" id="palco">
+        <svg class="balanca-fundo" viewBox="0 0 400 400" aria-hidden="true" focusable="false">
+          <g class="bf-poste"><path d="M200 81 V230"/><circle cx="200" cy="70" r="10"/></g>
+          <g class="bf-braco">
+            <path d="M58 89 H342"/>
+            <g class="bf-prato bf-e"><path d="M78 92 L44 204 M78 92 L112 204 M34 204 H122 A44 24 0 0 1 34 204 Z"/></g>
+            <g class="bf-prato bf-d"><path d="M322 92 L288 204 M322 92 L356 204 M278 204 H366 A44 24 0 0 1 278 204 Z"/></g>
+          </g>
+        </svg>
         <div class="palco-fila" role="tablist" aria-label="A turma do Rito: escolha um para ver o que ele faz">
           <button class="boneco b-prazo" type="button" role="tab" id="aba-prazo" aria-controls="ficha" aria-selected="false" data-boneco="prazo" data-fala="Vence amanhã. Já avisei a equipe.">
             <span class="boneco-sombra" aria-hidden="true"></span>
@@ -90,6 +107,11 @@
         </div>
         <p class="balao" id="balao" aria-hidden="true"></p>
       </div>
+    </section>
+
+    <section class="secao-teste" id="comecar">
+      <div class="teste-moldura">
+        <span class="deco b-zap deco-espia" aria-hidden="true"><img src="bonecos/zap.webp" alt="" width="560" height="510"><span class="olho" aria-hidden="true"><i></i></span><span class="olho" aria-hidden="true"><i></i></span></span>
         <div class="cartao-teste" id="teste" tabindex="-1">
           <form id="form-teste" class="teste-passo" data-passo="dados" novalidate>
             <h2>Teste 14 dias</h2>
@@ -139,8 +161,7 @@
             <a class="botao botao-cheio" href="/">Entrar no painel</a>
           </div>
         </div>
-      
-
+      </div>
     </section>
 
     <!-- a ficha de quem foi escolhido no palco (ou no seletor, para quem rola direto) -->
@@ -204,7 +225,7 @@
       <div class="dentro">
         <h2 class="titulo titulo-centro">Do formulário ao painel em menos de um minuto.</h2>
         <ol class="passos">
-          <li><span class="deco b-vitrine deco-passo" aria-hidden="true"><img src="bonecos/vitrine.webp" alt="" width="492" height="560" loading="lazy"><span class="olho" aria-hidden="true"><i></i></span><span class="olho" aria-hidden="true"><i></i></span></span><h3>Seu nome e WhatsApp</h3><p>No formulário do topo da página. Sem cartão e sem instalar nada.</p></li>
+          <li><span class="deco b-vitrine deco-passo" aria-hidden="true"><img src="bonecos/vitrine.webp" alt="" width="492" height="560" loading="lazy"><span class="olho" aria-hidden="true"><i></i></span><span class="olho" aria-hidden="true"><i></i></span></span><h3>Seu nome e WhatsApp</h3><p>No formulário aqui em cima. Sem cartão e sem instalar nada.</p></li>
           <li><span class="deco b-zap deco-passo" aria-hidden="true"><img src="bonecos/zap.webp" alt="" width="560" height="510" loading="lazy"><span class="olho" aria-hidden="true"><i></i></span><span class="olho" aria-hidden="true"><i></i></span></span><h3>Uma mensagem pronta</h3><p>Você envia pelo WhatsApp e recebe, em segundos, o seu link pessoal.</p></li>
           <li><span class="deco b-martelo deco-passo" aria-hidden="true"><img src="bonecos/martelo.webp" alt="" width="560" height="557" loading="lazy"><span class="olho" aria-hidden="true"><i></i></span><span class="olho" aria-hidden="true"><i></i></span></span><h3>Seu escritório de exemplo</h3><p>Clientes, processos e prazos inventados, para você testar tudo sem medo de errar.</p></li>
         </ol>
