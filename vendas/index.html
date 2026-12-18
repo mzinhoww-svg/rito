@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Rito · o sistema do escritório de advocacia, com o site junto</title>
+  <meta name="description" content="Prazos, intimações, processos, clientes, WhatsApp e financeiro do escritório num painel só, e um site próprio que manda os contatos para a equipe. Teste 14 dias pelo WhatsApp.">
+  <meta name="theme-color" content="#111317">
+  <meta property="og:title" content="Rito · o escritório em ordem, sem perder um prazo">
+  <meta property="og:description" content="Teste 14 dias: deixe seu nome e WhatsApp e receba o acesso em segundos.">
+  <meta property="og:image" content="fotos/compartilhar.jpg">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="fontes/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fontes/inter-tight.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="estilo.css">
+  <script src="pagina.js" defer></script>
+</head>
+<body>
+  <a class="pular" href="#teste">Pular para o teste grátis</a>
+
+  <header class="nav" id="nav">
+    <a class="nav-marca" href="#topo" aria-label="Rito, início">
+      <img src="favicon.svg" alt="" width="28" height="28">Rito
+    </a>
+    <nav class="nav-links" aria-label="Seções">
+      <a href="#sistema">O sistema</a>
+      <a href="#site">O site</a>
+      <a href="#seguranca">Segurança</a>
+      <a href="#duvidas">Dúvidas</a>
+    </nav>
+    <div class="nav-acoes">
+      <a class="nav-entrar" href="/">Entrar</a>
+      <a class="botao botao-pequeno" href="#teste">Testar grátis</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- topo: a foto das colunas (a mesma da entrada do painel) e o formulário do teste -->
+    <section class="topo" id="topo">
+      <img class="topo-foto" src="fotos/colunas.webp" alt="" width="1800" height="1201" fetchpriority="high">
+      <div class="topo-veu"></div>
+      <div class="dentro topo-grade">
+        <div class="topo-texto">
+          <h1>O escritório em ordem, sem perder <span class="circulo">um prazo<svg viewBox="0 0 300 90" preserveAspectRatio="none" aria-hidden="true"><path d="M152 6C78 4 10 18 8 46c-2 30 82 40 150 38 70-2 136-14 134-42C290 16 214 4 120 10"/></svg></span>.</h1>
+          <p class="topo-sub">O Rito junta prazos, intimações, processos, clientes, WhatsApp e financeiro num painel só. E dá ao escritório um site próprio, que manda cada contato direto para a equipe.</p>
+        </div>
+
+        <div class="cartao-teste" id="teste" tabindex="-1">
+          <form id="form-teste" class="teste-passo" data-passo="dados" novalidate>
+            <h2>Teste 14 dias</h2>
+            <p class="teste-intro">Deixe seu nome e WhatsApp. O acesso chega no seu WhatsApp em segundos, já com um escritório de exemplo para você mexer à vontade.</p>
+            <label class="campo">
+              <span>Seu nome</span>
+              <input name="nome" type="text" autocomplete="name" required maxlength="120">
+              <small class="campo-erro" id="erro-nome" hidden></small>
+            </label>
+            <label class="campo">
+              <span>WhatsApp com DDD</span>
+              <input name="whatsapp" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="(11) 98765-4321" required>
+              <small class="campo-erro" id="erro-whatsapp" hidden></small>
+            </label>
+            <label class="campo">
+              <span>Nome do escritório <i>(se quiser)</i></span>
+              <input name="escritorio" type="text" autocomplete="organization" maxlength="120">
+            </label>
+            <p class="teste-erro" role="alert" hidden></p>
+            <button class="botao botao-cheio" type="submit">Receber meu acesso</button>
+            <p class="teste-nota">Sem cartão e sem instalar nada. Usamos seu número só para o acesso e para falar sobre o Rito; para parar, responda SAIR.</p>
+          </form>
+
+          <div class="teste-passo" data-passo="whatsapp" hidden>
+            <h2>Agora é no WhatsApp</h2>
+            <ol class="teste-etapas">
+              <li><span><b>Toque no botão e envie a mensagem pronta.</b> Ela leva o código <strong class="teste-codigo" id="teste-codigo"></strong>.</span></li>
+              <li><span><b>A resposta traz o seu link.</b> Esta página também entra sozinha assim que a mensagem chegar.</span></li>
+            </ol>
+            <a class="botao botao-whatsapp" id="teste-wa" href="#" target="_blank" rel="noopener noreferrer">
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.1 5.1 0 0 0 1.1 2.7 11.6 11.6 0 0 0 4.4 3.9c1.6.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3Z"/></svg>
+              Abrir o WhatsApp
+            </a>
+            <p class="teste-espera" id="teste-espera" aria-live="polite"><span class="roda" aria-hidden="true"></span>Esperando sua mensagem…</p>
+            <button class="link-simples" type="button" id="teste-voltar">Corrigir meus dados</button>
+          </div>
+
+          <div class="teste-passo" data-passo="pronto" hidden>
+            <h2>Seu Rito está pronto</h2>
+            <p class="teste-intro" id="teste-pronto-texto">Entrando no seu escritório…</p>
+            <a class="botao botao-cheio" href="/">Abrir o painel</a>
+          </div>
+
+          <div class="teste-passo" data-passo="fechado" hidden>
+            <h2>Vamos conversar</h2>
+            <p class="teste-intro">O teste automático está pausado agora. Já tem acesso? Entre pelo painel com seu número.</p>
+            <a class="botao botao-cheio" href="/">Entrar no painel</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- o sistema: o Radar, que é o que o advogado vê primeiro -->
+    <section class="secao" id="sistema">
+      <div class="dentro">
+        <div class="secao-cabeca">
+          <h2 class="titulo">Segunda de manhã, o que vence aparece primeiro.</h2>
+          <p class="secao-lead">A tela de entrada é o Radar: a pauta do dia do escritório inteiro. Você abre e já sabe o que fazer antes do primeiro café acabar.</p>
+        </div>
+        <figure class="janela janela-grande revela">
+          <img src="fotos/radar.webp" alt="Radar do Rito: prazos para hoje, audiências, intimações a ler e andamentos novos, com a lista de tarefas e o prazo mais urgente em destaque" width="1440" height="900" loading="lazy">
+        </figure>
+        <dl class="notas-radar">
+          <div><dt>Prazos contados para você</dt><dd>Com o calendário forense de cada tribunal. O que já venceu fica em vermelho, no topo.</dd></div>
+          <div><dt>Intimações sem caçar no diário</dt><dd>O Rito busca no DJEN pela OAB de cada advogado e mostra só o que é do escritório.</dd></div>
+          <div><dt>Andamentos que chegam sozinhos</dt><dd>Cada processo é acompanhado pelo DataJud, do CNJ. Movimentou, aparece aqui.</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <!-- módulos: cada um com uma frase do que muda no dia, em tamanhos diferentes -->
+    <section class="secao secao-cinza">
+      <div class="dentro modulos">
+        <article class="modulo modulo-largo revela">
+          <div class="modulo-texto">
+            <h3>Um WhatsApp para o escritório inteiro.</h3>
+            <p>Setores como Família, Trabalhista e Recepção, cada um com fila e responsável. Vários números, notas internas que o cliente não vê e respostas rápidas. Um assistente pode receber quem ainda não é cliente, entender o caso e passar para a pessoa certa.</p>
+          </div>
+          <figure class="janela"><img src="fotos/whatsapp.webp" alt="Caixa de WhatsApp do Rito com setores, fila de conversas e a conversa aberta" width="1440" height="900" loading="lazy"></figure>
+        </article>
+
+        <article class="modulo revela">
+          <figure class="janela"><img src="fotos/processos.webp" alt="Lista de processos do Rito com tribunal, cliente e último andamento" width="1440" height="900" loading="lazy"></figure>
+          <div class="modulo-texto">
+            <h3>Processos, peças e petições.</h3>
+            <p>Ficha do processo com andamentos, prazos e documentos. Editor de peças com modelos do escritório e conferência das citações de lei. Petição pelo PJe sem sair do Rito.</p>
+          </div>
+        </article>
+
+        <article class="modulo revela">
+          <figure class="janela"><img src="fotos/financeiro.webp" alt="Financeiro do Rito com contratos de honorários, recebimentos e faturas" width="1440" height="900" loading="lazy"></figure>
+          <div class="modulo-texto">
+            <h3>Honorários que não somem.</h3>
+            <p>Contratos, parcelas, horas, despesas e faturas no mesmo lugar. Você vê quem pagou, quem atrasou e quanto o escritório tem a receber no mês.</p>
+          </div>
+        </article>
+
+        <article class="modulo modulo-largo modulo-invertido revela">
+          <div class="modulo-texto">
+            <h3>Clientes e agenda sem planilha.</h3>
+            <p>Ficha do cliente com CPF ou CNPJ conferidos, casos, documentos pendentes e conversas. Agenda da semana com audiências, perícias e lembrete ao cliente pelo WhatsApp.</p>
+          </div>
+          <figure class="janela"><img src="fotos/agenda.webp" alt="Agenda semanal do Rito com audiências e compromissos da equipe" width="1440" height="900" loading="lazy"></figure>
+        </article>
+      </div>
+    </section>
+
+    <!-- o site do escritório: a outra metade do produto -->
+    <section class="secao secao-escura" id="site">
+      <div class="dentro site-grade">
+        <div class="site-texto">
+          <h2 class="titulo">E o escritório ganha um site que trabalha junto.</h2>
+          <p>Cada escritório tem a própria página, pronta dentro das regras de publicidade da OAB (Provimento 205/2021). Textos, fotos, áreas de atuação e endereço você muda no painel, sem chamar ninguém.</p>
+          <ul class="lista-traco">
+            <li>Quem preenche o formulário vira um contato no Rito, com o consentimento da LGPD guardado.</li>
+            <li>O botão de WhatsApp leva direto para a fila da equipe.</li>
+            <li>Rápido no celular, que é de onde vem a maior parte das visitas.</li>
+          </ul>
+        </div>
+        <figure class="janela janela-escura revela">
+          <img src="fotos/site.webp" alt="Site de escritório feito com o Rito: topo com a balança e áreas de atuação em cartões" width="1600" height="914" loading="lazy">
+        </figure>
+      </div>
+    </section>
+
+    <!-- segurança: frases curtas, em forma de ficha -->
+    <section class="secao" id="seguranca">
+      <div class="dentro seguranca-grade">
+        <h2 class="titulo">Cada escritório vê só o que é seu.</h2>
+        <dl class="ficha">
+          <div><dt>Isolamento no banco</dt><dd>Os dados de cada escritório são separados pelo próprio banco de dados, não só pela tela. Um escritório não alcança o outro.</dd></div>
+          <div><dt>Cargos</dt><dd>A secretária vê clientes e agenda; o estagiário vê só os processos liberados. Quem decide é o servidor.</dd></div>
+          <div><dt>Registro de quem fez o quê</dt><dd>Entradas, alterações e exportações ficam registradas para o responsável consultar.</dd></div>
+          <div><dt>Entrada pelo WhatsApp</dt><dd>Sem senha para esquecer: um código chega no seu número e vale 10 minutos.</dd></div>
+          <div><dt>LGPD</dt><dd>Ficha completa do cliente para entregar a ele quando pedir, e anonimização quando o caso acaba.</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <!-- como o teste funciona: é uma sequência de verdade, por isso tem números -->
+    <section class="secao secao-cinza" id="como">
+      <div class="dentro">
+        <h2 class="titulo titulo-centro">Do formulário ao painel em menos de um minuto.</h2>
+        <ol class="passos">
+          <li><h3>Seu nome e WhatsApp</h3><p>No formulário do topo. Nada de cartão.</p></li>
+          <li><h3>Uma mensagem pronta</h3><p>Você envia; o Rito responde em segundos com o seu link pessoal.</p></li>
+          <li><h3>Seu escritório de exemplo</h3><p>Clientes, processos e prazos fictícios para você testar tudo sem medo.</p></li>
+        </ol>
+        <p class="centro"><a class="botao" href="#teste">Começar meu teste</a></p>
+      </div>
+    </section>
+
+    <section class="secao" id="duvidas">
+      <div class="dentro duvidas-grade">
+        <h2 class="titulo">Dúvidas</h2>
+        <div class="duvidas">
+          <details>
+            <summary>Preciso instalar alguma coisa?</summary>
+            <p>Não. O Rito abre no navegador do computador e do celular. Para entrar, basta o seu número de WhatsApp.</p>
+          </details>
+          <details>
+            <summary>O que acontece depois dos 14 dias?</summary>
+            <p>A gente conversa pelo WhatsApp e você escolhe se continua. Se seguir, o escritório de teste vira o seu de verdade, ou começamos um limpo, como preferir.</p>
+          </details>
+          <details>
+            <summary>Os dados do teste são reais?</summary>
+            <p>Não. O escritório de exemplo vem com clientes e processos inventados, com números que não existem. Fique à vontade para apagar e cadastrar os seus.</p>
+          </details>
+          <details>
+            <summary>Funciona com qualquer tribunal?</summary>
+            <p>O acompanhamento usa o DataJud, do CNJ, que cobre os tribunais do país. As intimações vêm do DJEN, o diário nacional, pela OAB de cada advogado.</p>
+          </details>
+          <details>
+            <summary>Posso pôr a equipe toda?</summary>
+            <p>Pode. Em Equipe você convida advogados, estagiários e secretaria, e cada um entra com o próprio acesso e vê o que o cargo permite.</p>
+          </details>
+          <details>
+            <summary>E o WhatsApp do escritório?</summary>
+            <p>O Rito liga no número do escritório pela API oficial da Meta ou por um provedor que você já usa. A gente ajuda a escolher o melhor para o seu caso.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="fim">
+      <img class="fim-foto" src="fotos/colunas.webp" alt="" width="1800" height="1201" loading="lazy">
+      <div class="topo-veu"></div>
+      <div class="dentro fim-texto">
+        <h2>Abra o Rito amanhã cedo e veja o dia inteiro numa tela.</h2>
+        <a class="botao botao-claro" href="#teste">Testar 14 dias</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="rodape">
+    <div class="dentro rodape-grade">
+      <p><b>Rito</b>, sistema para escritórios de advocacia.</p>
+      <p>Feito sobre o <a href="https://github.com/matheusmongarde/rito" rel="noopener">Rito</a>, software livre com licença MIT. Foto das colunas: Pexels.</p>
+      <p><a href="/">Entrar no painel</a></p>
+    </div>
+  </footer>
+</body>
+</html>

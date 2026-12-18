@@ -1,0 +1,9 @@
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+.git
+api/.banco-local
+api/.documentos-privados
+api/.whatsapp-sessoes
+backups
