@@ -156,7 +156,7 @@ function olhar() {
   }
 }
 const pedirOlhar = () => { if (!pedidoQuadro) pedidoQuadro = requestAnimationFrame(olhar); };
-if (!calmo) {
+{
   window.addEventListener('pointermove', (e) => { alvo = { x: e.clientX, y: e.clientY }; pedirOlhar(); }, { passive: true });
   window.addEventListener('scroll', pedirOlhar, { passive: true });
   window.addEventListener('resize', pedirOlhar);
@@ -168,7 +168,7 @@ if (!calmo) {
   });
   setTimeout(pedirOlhar, 2000);
   // piscadas em horários soltos, cada um no seu tempo
-  bonecos.forEach((b) => {
+  [...bonecos, ...document.querySelectorAll('.deco, .fim-b, .ficha-boneco')].forEach((b) => {
     const piscar = () => {
       b.classList.add('piscando');
       setTimeout(() => b.classList.remove('piscando'), 130);
@@ -178,14 +178,44 @@ if (!calmo) {
   });
 }
 
-// a turma do fim sobe quando aparece
+// ao rolar: cada bloco aparece quando chega na tela, em grupo um atrás do outro; a turma do fim sobe
 const fimTurma = document.querySelector('.fim-turma');
+const GRUPOS = ['#comecar .deco-espia, #comecar .cartao-teste', '#turma .titulo, #turma .secao-lead, #turma .seletor, #turma .ficha',
+  '#seguranca .deco, #seguranca .titulo, #seguranca .secao-lead', '#seguranca .cartao-claro', '#como .titulo', '#como .passos li', '#como .centro',
+  '#duvidas .titulo, #duvidas .secao-lead, #duvidas .deco', '#duvidas details', '.fim h2, .fim .secao-lead, .fim .botao'];
+const revelar = GRUPOS.flatMap((g) => [...document.querySelectorAll(g)].map((el, i) => { el.classList.add('revela'); el.style.setProperty('--i', String(i)); return el; }));
 if ('IntersectionObserver' in window) {
   const obs = new IntersectionObserver((itens) => {
     for (const i of itens) if (i.isIntersecting) { i.target.classList.add('visto'); obs.unobserve(i.target); }
-  }, { rootMargin: '0px 0px -10% 0px' });
-  obs.observe(fimTurma);
-} else fimTurma.classList.add('visto');
+  }, { rootMargin: '0px 0px -8% 0px' });
+  [...revelar, fimTurma].forEach((el) => obs.observe(el));
+} else [...revelar, fimTurma].forEach((el) => el.classList.add('visto'));
+
+// a turma conversa sozinha no topo: a cada poucos segundos um conta o que está fazendo
+const FALAS = {
+  prazo: ['Vence amanhã. Já avisei a equipe.', '3 prazos hoje, nenhum atrasado.', 'Contei pelo calendário do TJSP.'],
+  pasta: ['Saiu andamento novo no TJSP.', 'Duas intimações novas no DJEN.', 'Processo do Silva atualizado.'],
+  balanca: ['Três parcelas entram esta semana.', 'Honorário do Souza caiu hoje.', 'Repasse calculado, sem planilha.'],
+  martelo: ['Audiência às 14h. Lembrete enviado.', 'Pauta de amanhã pronta.', 'Deixa comigo: hoje ninguém esquece nada.'],
+  zap: ['Cliente novo na fila da Família.', 'Respondi o cliente em 2 minutos.', 'Mandei o andamento pro cliente.'],
+  vitrine: ['Chegou contato pelo site.', 'Seu site já está no ar.', 'Mais um cliente achou você no Google.'],
+};
+let ultimoToque = 0;
+let palcoNaTela = true;
+palco.addEventListener('click', () => { ultimoToque = Date.now(); });
+if ('IntersectionObserver' in window) new IntersectionObserver(([i]) => { palcoNaTela = i.isIntersecting; }).observe(palco);
+let vez = 0;
+const conversa = () => {
+  if (palcoNaTela && !document.hidden && Date.now() - ultimoToque > 7000) {
+    const b = bonecos[vez % bonecos.length];
+    const lista = FALAS[b.dataset.boneco];
+    falar(b, lista[Math.floor(vez / bonecos.length) % lista.length]);
+    pular(b);
+    vez += 1;
+  }
+  setTimeout(conversa, 3600);
+};
+setTimeout(conversa, calmo ? 1200 : 3600);
 
 const zap = bonecos.find((b) => b.dataset.boneco === 'zap');
 const comemorar = () => bonecos.forEach((b, i) => setTimeout(() => pular(b), i * 110));
