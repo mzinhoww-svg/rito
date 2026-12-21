@@ -1,7 +1,9 @@
-# Páginas de vendas 2 (`/conheca-2/a/` e `/conheca-2/b/`)
+# Páginas de vendas do Rito (`/conheca/` e `/conheca-b/`)
 
-Versões novas dos planos A e B, no modo vitrine do [estilo-mongarde](https://github.com/xCONEx/estilo-mongarde). As atuais
-(`vendas/` em `/conheca/` e `vendas-b/` em `/conheca-b/`) continuam no ar e iguais.
+Planos A e B do teste A/B, no modo vitrine do [estilo-mongarde](https://github.com/xCONEx/estilo-mongarde). O Caddy serve
+`a/index.html` em `/conheca/`, `b/index.html` em `/conheca-b/` e os arquivos desta pasta em `/conheca-2/`.
+
+As páginas anteriores (`vendas/index.html` e `vendas-b/index.html`) ficam guardadas: só abrem pelo endereço completo, com `index.html` no fim.
 
 | | Plano A | Plano B |
 |---|---|---|
@@ -14,16 +16,16 @@ Versões novas dos planos A e B, no modo vitrine do [estilo-mongarde](https://gi
 
 - `a/index.html`, `b/index.html`: os textos. `pagina.css` e `pagina.js` servem as duas.
 - `teste.js`: o teste grátis, com o fluxo de `/conheca/` (ver `vendas/README.md`). Manda `origem: 'a'` ou `'b'`, lida do
-  `<body data-origem>`, e por isso o funil do `/admin/` já soma os pedidos daqui. Ele não separa a versão 2 da atual:
-  para comparar, não deixe as duas versões da mesma letra recebendo anúncio ao mesmo tempo.
+  `<body data-origem>`, e é o que o funil do `/admin/` soma. Ele não separa a versão da página: os pedidos de antes da troca
+  entram na mesma letra.
 - `prazos.js`: a contagem de `api/src/datas.js`, com feriados nacionais e a suspensão de 20/12 a 20/01. Mudou lá, mude aqui e
   rode `node vendas-2/prazos.teste.mjs`.
 - `vitrine.css` e `vitrine.js`: cópia do estilo-mongarde 2.7.0 (MIT). O que é do Rito fica em `pagina.*`.
 - Bonecos vêm de `/conheca-b/bonecos/` e fotos de `/conheca/fotos/`: não apague essas pastas.
 
-## Para pôr no ar no lugar das atuais
+## Voltar às anteriores
 
-No `deploy/Caddyfile`, troque os blocos de `/conheca/` e `/conheca-b/` por `redir` para `/conheca-2/a/` e `/conheca-2/b/`,
-mantendo `/conheca/fotos/*` e `/conheca-b/bonecos/*` (e `/conheca-b/balanca.svg`) servidos. Tire o `noindex` da página A.
+No `deploy/Caddyfile`, apague os blocos `handle /conheca/` e `handle /conheca-b/`: as pastas `vendas/` e `vendas-b/` voltam a
+responder nesses endereços.
 
 Ao mudar um `.css` ou `.js`, suba o `?v=` nos dois `index.html`.
