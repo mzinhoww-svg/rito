@@ -86,6 +86,12 @@ test('números: DDI, 9º dígito e lixo', async () => {
   assert.equal(normalizarWhatsapp('(11) 98765-4321'), '5511987654321');
   assert.equal(normalizarWhatsapp('+55 11 8765-4321'), '5511987654321'); // celular antigo sem o 9
   assert.equal(normalizarWhatsapp('551133334444'), '551133334444'); // fixo: fica
+  assert.equal(normalizarWhatsapp('015 65 98765-4321'), '5565987654321'); // 0 + operadora + DDD
+  assert.equal(normalizarWhatsapp('015 65 8765-4321'), '5565987654321'); // idem, sem o 9
+  assert.equal(normalizarWhatsapp('065 98765-4321'), '5565987654321'); // 0 + DDD
+  assert.equal(normalizarWhatsapp('065 3333-4444'), '556533334444');
+  assert.equal(normalizarWhatsapp('0055 65 98765-4321'), '5565987654321');
+  assert.equal(normalizarWhatsapp('0 98765-4321'), null); // sem DDD
   assert.equal(normalizarWhatsapp('123'), null);
 });
 

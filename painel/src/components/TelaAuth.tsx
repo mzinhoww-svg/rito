@@ -65,7 +65,7 @@ function Entrar({ onAutenticado, whatsapp, avisoInicial }: Props & { whatsapp: b
   return (
     <div className="k-auth-palco">
       <Lateral>
-        <h1>O escritório em ordem,<br />sem perder <em>um prazo</em>.</h1>
+        <h1>O escritório em ordem,{' '}<br />sem perder <em>um prazo</em>.</h1>
         <ul className="k-auth-pontos">
           <li><CalendarClock className="w-4 h-4" strokeWidth={1.8} /><span><b>Radar</b>prazos e intimações do dia</span></li>
           <li><MessageCircle className="w-4 h-4" strokeWidth={1.8} /><span><b>WhatsApp</b>um número por equipe</span></li>
@@ -282,7 +282,7 @@ function PrimeiraConta({ onAutenticado }: Props) {
   return (
     <div className="k-auth-palco">
       <Lateral>
-        <h1>Vamos montar o<br /><em>seu escritório</em>.</h1>
+        <h1>Vamos montar o{' '}<br /><em>seu escritório</em>.</h1>
         <ol className="k-auth-passos">
           {passos.map((p, n) => {
             const I = p.icone;

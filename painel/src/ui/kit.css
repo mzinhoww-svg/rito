@@ -247,6 +247,8 @@ button.k-kpi:hover { transform: translateY(-2px); box-shadow: 0 14px 30px -20px 
 }
 .k-textarea { height: auto; min-height: 96px; padding: 12px 14px; resize: vertical; }
 .k-input:focus, .k-textarea:focus, .k-campo select:focus { border-color: color-mix(in srgb, var(--sl-tinta) 25%, transparent); background: var(--sl-interno); }
+/* no iPhone, campo com letra menor que 16px dá zoom ao tocar e corta a lateral da tela */
+@media (pointer: coarse) { .k-input, .k-textarea, .k-campo select { font-size: 16px; } }
 .k-form { display: grid; gap: 14px; }
 .k-form-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (max-width: 640px) { .k-form-2 { grid-template-columns: 1fr; } }
