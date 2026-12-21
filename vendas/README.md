@@ -31,6 +31,20 @@ entrada). O gateway só fala com quem escreveu primeiro, por isso o código cheg
 `WEBHOOK_URL_RITO=https://<rito>/api/publico/wa-acesso?token=<WA_ACESSO_WEBHOOK_TOKEN>`. O assunto dos códigos começa
 com `login.`, então a resposta sai rápida (fora do intervalo de 60 a 90 s das instâncias em `PACED_INSTANCES`).
 
+## O que tem na página
+
+| Peça | O que faz |
+|---|---|
+| Mural | Publicações inventadas correm no fundo; de tempos em tempos uma é marcada como "do escritório" |
+| Conta de prazo (`prazo.js`) | A mesma regra de `api/src/datas.js`, só com feriados nacionais. `api/testes/vendas-prazo.test.js` confere que as duas dão o mesmo dia: mudou uma, mude a outra |
+| Linha do tempo | Um caso inventado, com a tela do Rito de cada momento |
+| Régua e busca por cargo | Honorários e permissões, com dados inventados |
+
+Composição inspirada no modo "carteira" do [estilo Mongarde](https://github.com/xCONEx/estilo-mongarde) (MIT). Fontes Oswald,
+IBM Plex Sans e IBM Plex Mono (OFL), servidas daqui.
+
+Ao mudar `estilo.css`, `pagina.js` ou `prazo.js`, suba o `?v=` no `index.html` e no `import` de `pagina.js`: o Safari guarda o antigo.
+
 ## Fotos
 
-Prints do próprio painel (`painel/previas`) e a foto das colunas da entrada do painel (Pexels 21263262, licença Pexels).
+Prints do próprio painel (`painel/previas`). A página B usa as mesmas.

@@ -40,3 +40,5 @@ Tudo que o Rito incorpora de outros projetos e APIs. Adicione uma linha ao pluga
 | Plus Jakarta Sans (fonte) | https://github.com/tokotype/PlusJakartaSans | SIL OFL 1.1 | texto do painel (`painel/public/fontes/plus-jakarta-sans*.woff2`) |
 | estilo-mongarde 2.7.0, modo vitrine | https://github.com/xCONEx/estilo-mongarde | MIT | base visual das páginas de vendas 2 (`vendas-2/vitrine.css` e `vitrine.js`), inspirada em deidegraca.com.br, de Matheus Mongarde |
 | Passion One e Source Sans 3 (fontes) | https://fonts.google.com/specimen/Passion+One · https://github.com/adobe-fonts/source-sans | SIL OFL 1.1 | textos das páginas de vendas 2 (`vendas-2/fontes/`) |
+| Estilo Mongarde (Matheus Mongarde) | https://github.com/xCONEx/estilo-mongarde | MIT | composição das páginas de venda (`vendas/` e `vendas-b/`; licença em `vendas-b/LICENCA-estilo-mongarde.txt`) |
+| Oswald, IBM Plex Sans e Mono, Passion One e Source Sans 3 (fontes) | https://fonts.google.com | SIL OFL 1.1 | textos das páginas de venda (`vendas/fontes/` e `vendas-b/fontes/`) |
