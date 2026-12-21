@@ -46,6 +46,21 @@
 		file_server
 	}
 
+	# páginas de vendas 2, em avaliação: /conheca-2/a/ e /conheca-2/b/ (bonecos e fotos vêm de /conheca-b/ e /conheca/)
+	redir /conheca-2 /conheca-2/a/ 308
+	redir /conheca-2/ /conheca-2/a/ 308
+	redir /conheca-2/a /conheca-2/a/ 308
+	redir /conheca-2/b /conheca-2/b/ 308
+	handle_path /conheca-2/* {
+		header {
+			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+			X-Content-Type-Options "nosniff"
+			Cache-Control "no-cache"
+		}
+		root * /srv/rito/vendas-2
+		file_server
+	}
+
 	# painel geral do revendedor (escritórios, testes A/B, funil de vendas); o login é na própria página (api/src/admin-geral.js)
 	redir /admin /admin/ 308
 	handle_path /admin/* {
