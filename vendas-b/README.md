@@ -14,7 +14,7 @@ bonecos de pelúcia que representam as partes do Rito. O Caddy da imagem Docker 
 | Balança | Financeiro e honorários | `financeiro.webp` |
 | Vitrine (casinha) | Site do escritório | `site.webp` |
 | Martelo (o mascote do Rito, líder da turma) | Clientes, agenda e equipe | `agenda.webp` |
-| Cadeado (só nas seções, fora do palco) | Segurança e LGPD | |
+| Cadeado (só nas seções, fora do desfile) | Segurança e LGPD | |
 
 Os bonecos são renders 3D originais feitos para o Rito (three.js com pelo em camadas), exportados como WebP com fundo
 transparente. Os olhos são HTML/CSS por cima da imagem: piscam, seguem o cursor e olham para o formulário. Os pés são
@@ -32,8 +32,17 @@ FROM acessos_whatsapp WHERE tipo = 'teste' GROUP BY 1;
 
 Para dividir o tráfego, mande metade dos anúncios ou links para `/conheca/` e metade para `/conheca-b/`.
 
+## O que tem na página
+
+- **A pilha de segunda:** cinco papéis para resolver ou deixar para depois, arrastando ou nos botões. O boneco do assunto senta na borda.
+- **O desfile:** a turma anda sozinha, para quando alguém é escolhido e tem botão de parar.
+- **As portas do Cadeado:** o que cada cargo abre.
+
+Composição inspirada no modo "vitrine" do [estilo Mongarde](https://github.com/xCONEx/estilo-mongarde) (MIT, em
+`LICENCA-estilo-mongarde.txt`): a pilha parte da peça "cartas" dele. Os bonecos são do Rito.
+
 ## Fontes
 
-Libre Caslon Text (títulos, serifa de livro jurídico) e Figtree (texto), licença OFL, servidas daqui mesmo. O logo é a balança da justiça em `balanca.svg` (dourado #e2b85c sobre azul-marinho #0b1324).
+Passion One (títulos) e Source Sans 3 (texto), licença OFL, servidas daqui mesmo. O logo é a balança em `balanca.svg`.
 
 Ao mudar `estilo.css` ou `pagina.js`, suba o `?v=` no `index.html`: o Safari guarda o CSS antigo e a página aparece quebrada.

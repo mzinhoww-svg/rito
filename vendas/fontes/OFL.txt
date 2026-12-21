@@ -1,5 +1,7 @@
-Instrument Serif: Copyright 2022 The Instrument Serif Project Authors (https://github.com/Instrument/instrument-serif)
-Inter Tight: Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
+Oswald: Copyright 2016 The Oswald Project Authors (https://github.com/googlefonts/OswaldFont)
+IBM Plex: Copyright 2017 IBM Corp. with Reserved Font Name "Plex"
+Passion One: Copyright 2011 Fontstage (info@fontstage.com), with Reserved Font Name "Passion"
+Source Sans 3: Copyright 2010-2020 Adobe (http://www.adobe.com/), with Reserved Font Name "Source"
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
