@@ -1,4 +1,4 @@
-// Páginas de vendas 2 (planos A e B): os bonecos, a contagem de prazo (A), a mesa de segunda e a rua (B).
+// Páginas de vendas 2 (planos A e B): os bonecos, a contagem de prazo (A), a mesa de segunda e a turma na calçada (B).
 // Carregue depois de vitrine.js. O formulário do teste fica em teste.js.
 {
   const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
@@ -37,7 +37,7 @@
   if (!parado) setInterval(() => {
     const todos = $$('.bn'), b = todos[Math.floor(Math.random() * todos.length)];
     b.classList.add('piscando'); setTimeout(() => b.classList.remove('piscando'), 130);
-  }, 420);
+  }, 900);
 
   // comemora quando o pedido do teste anda (evento de teste.js)
   document.addEventListener('rito-teste', (e) => { if (e.detail === 'whatsapp' || e.detail === 'pronto') pula($('.espia')); });
@@ -126,7 +126,7 @@
     });
   }
 
-  // ---------- plano B: a turma andando na rua ----------
+  // ---------- plano B: a turma na calçada ----------
   const calcada = $('#calcada');
   if (calcada) {
     const TURMA = [
@@ -145,38 +145,43 @@
       b.addEventListener('click', () => escolhe(i, b));
       calcada.append(b); todos.push({ b, i });
     });
-    let passo = 0, largura = 0, x = 0, vendo = false, atual = 0, ultimo = 0, livreEm = 0, destino = null, rodando = 0;
-    const lugar = (k) => { const l = largura; return ((k * passo + x) % l + l) % l - passo; };
-    const pinta = () => todos.forEach(({ b }, k) => { b.style.transform = `translateX(${lugar(k)}px)`; });
-    const mede = () => { passo = todos[0].b.offsetWidth; largura = passo * todos.length; pinta(); };
+    // a turma fica parada e só anda para trazer quem foi escolhido até o meio
+    let passo = 0, largura = 0, x = 0, atual = 0, destino = null, ultimo = 0, rodando = 0;
+    const lugar = (k) => ((k * passo + x) % largura + largura) % largura - passo;
+    const pinta = () => todos.forEach(({ b }, k) => { b.style.transform = `translateX(${Math.round(lugar(k))}px)`; });
     const centro = () => calcada.clientWidth / 2 - passo / 2;
     const anda = (t) => {
-      rodando = 0;
-      const dt = Math.min(50, t - (ultimo || t)); ultimo = t;
-      if (destino !== null) {
-        const falta = destino - x; x += falta * Math.min(1, dt / 130);
-        if (Math.abs(falta) < .5) { x = destino; destino = null; }
-      } else if (t > livreEm) x += dt * .045;
-      calcada.classList.toggle('andando', destino !== null || t > livreEm);
+      const falta = destino - x;
+      x += falta * Math.min(1, Math.min(50, t - (ultimo || t)) / 130); ultimo = t;
+      if (Math.abs(falta) < 1) { x = destino; destino = null; }
       pinta();
-      if (vendo && !document.hidden) rodando = requestAnimationFrame(anda);
+      rodando = destino === null ? 0 : requestAnimationFrame(anda);
     };
-    const liga = () => { if (vendo && !parado && !rodando && !document.hidden) { ultimo = 0; rodando = requestAnimationFrame(anda); } };
-    function escolhe(i, b) {
+    function escolhe(i, b, soTexto = false) {
       atual = i;
       const [, nome, texto, foto, alt] = TURMA[i], tela = $('#tela');
       $('#quem').textContent = nome; $('#faz').textContent = texto; repete($('.vt-guia-texto'), 'is-troca');
       if (!tela.src.endsWith(`/${foto}.webp`)) { tela.src = `/conheca/fotos/${foto}.webp`; repete(tela, 'troca'); }
       tela.alt = alt;
+      todos.forEach(({ b: c, i: j }) => { c.classList.toggle('is-vez', j === i); c.setAttribute('aria-pressed', String(j === i)); });
+      if (soTexto) return;
       // leva o mais perto do centro até o meio da calçada
       const perto = b ? todos.findIndex((q) => q.b === b) : todos.map((q, k) => [Math.abs(lugar(k) - centro()), k]).filter(([, k]) => todos[k].i === i).sort((p, q) => p[0] - q[0])[0][1];
-      todos.forEach(({ b: c, i: j }) => { c.classList.toggle('is-vez', j === i); c.setAttribute('aria-pressed', String(j === i)); });
       const vai = x + centro() - lugar(perto);
-      if (parado) { x = vai; pinta(); } else { destino = vai; livreEm = performance.now() + 7000; pula(todos[perto].b.querySelector('.bn')); }
+      if (parado) { x = vai; pinta(); } else { destino = vai; if (!rodando) { ultimo = 0; rodando = requestAnimationFrame(anda); } pula(todos[perto].b.querySelector('.bn')); }
     }
     $('#antes').addEventListener('click', () => escolhe((atual - 1 + n) % n)); $('#depois').addEventListener('click', () => escolhe((atual + 1) % n));
-    new ResizeObserver(mede).observe(calcada); mede(); escolhe(0); livreEm = 0;
-    new IntersectionObserver(([e]) => { vendo = e.isIntersecting; liga(); }).observe(calcada);
-    document.addEventListener('visibilitychange', liga);
+    // no começo e quando a tela muda de tamanho, quem está escolhido já nasce no meio
+    const mede = () => { passo = todos[0].b.offsetWidth; largura = passo * todos.length; destino = null; x = centro() - (atual + n) * passo + passo; pinta(); };
+    escolhe(0, null, true);
+    new ResizeObserver(mede).observe(calcada); mede();
+    // um pulinho de cada um, uma vez só, quando a rua aparece
+    const chegou = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      chegou.disconnect();
+      todos.filter(({ b }) => { const r = b.getBoundingClientRect(); return r.right > 0 && r.left < innerWidth; }).sort((p, q) => p.b.getBoundingClientRect().left - q.b.getBoundingClientRect().left)
+        .forEach(({ b }, i) => setTimeout(() => pula(b.querySelector('.bn')), i * 110));
+    }, { threshold: .6 });
+    chegou.observe(calcada);
   }
 }

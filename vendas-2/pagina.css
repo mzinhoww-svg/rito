@@ -16,12 +16,12 @@ html { scroll-behavior: smooth; scroll-padding-top: 24px; }
 .vt :is(ul, ol, dl, dd, figure) { margin: 0; padding: 0; list-style: none; }
 .pular { position: absolute; left: 16px; top: -80px; z-index: 20; padding: 12px 20px; border-radius: 99px; background: #08080a; color: #fff; } .pular:focus { top: 12px; }
 
-/* ---------- bonecos ---------- */
+/* ---------- bonecos ----------
+   Parados, ficam parados: só os olhos mexem. Animação em laço (respirar, andar) faz o pelo cintilar e parece tremor. */
 .bn { position: relative; display: block; width: var(--w, 160px); padding-bottom: calc(var(--w, 160px) * .1); }
-.bn-corpo { position: relative; z-index: 1; display: block; transform-origin: 50% 100%; animation: respira 3.6s ease-in-out infinite; }
+.bn-corpo { position: relative; z-index: 1; display: block; transform-origin: 50% 100%; }
 .vt .bn-corpo img { width: 100%; user-select: none; }
 .vt .pe { position: absolute; bottom: 0; left: 20%; width: 27%; } .vt .pe + .pe { left: auto; right: 20%; }
-@keyframes respira { 50% { scale: 1.012 1.03; } }
 .olho { position: absolute; width: 14%; aspect-ratio: .82; translate: -50% -50%; border-radius: 50%; background: #fbfcff; transition: scale 90ms ease-in; }
 .olho i { position: absolute; left: 50%; top: 50%; width: 58%; aspect-ratio: .9; border-radius: 50%; background: #0b0f1a; translate: calc(-50% + var(--px, 0px)) calc(-50% + var(--py, 0px)); transition: translate 120ms linear; }
 .olho i::after { content: ''; position: absolute; left: 22%; top: 18%; width: 34%; aspect-ratio: 1; border-radius: 50%; background: #fff; }
@@ -34,8 +34,8 @@ html { scroll-behavior: smooth; scroll-padding-top: 24px; }
 .b-martelo .olho { left: 37.9%; top: 62.5%; } .b-martelo .olho + .olho { left: 61.5%; }
 .b-cadeado .olho { left: 35%; top: 59.6%; } .b-cadeado .olho + .olho { left: 67.1%; }
 .pula .bn-corpo { animation: pula 560ms var(--vt-sai); } .pula .pe { animation: pe-pula 560ms var(--vt-sai); }
-@keyframes pula { 0% { scale: 1.08 .88; } 35% { scale: .95 1.07; translate: 0 -18px; } 70% { scale: 1.03 .97; translate: 0 0; } }
-@keyframes pe-pula { 35% { translate: 0 -10px; } }
+@keyframes pula { 0%, 100% { translate: 0 0; } 40% { translate: 0 -20px; } }
+@keyframes pe-pula { 0%, 100% { translate: 0 0; } 40% { translate: 0 -12px; } }
 
 /* ---------- topo ---------- */
 .vt-capa { padding-bottom: clamp(84px, 8vw, 120px); }
@@ -119,11 +119,9 @@ html { scroll-behavior: smooth; scroll-padding-top: 24px; }
 .rua { margin-top: clamp(80px, 10vw, 150px); text-align: center; overflow: hidden; } .rua > h2, .rua > p { padding: 0 var(--vt-margem); } .vt .rua > h2 + p { margin-top: 16px; color: #d3d4db; font-size: 21px; }
 .calcada { --w: clamp(130px, 15vw, 220px); position: relative; height: calc(var(--w) * 1.75); margin-top: 26px; }
 .calcada::after { content: ''; position: absolute; inset: auto 0 0; height: 22%; background: var(--vt-cor); } 
-.passeia { position: absolute; z-index: 1; left: 0; bottom: 9%; width: calc(var(--w) * 1.32); padding: 0; border: 0; background: none; cursor: pointer; display: grid; justify-items: center; will-change: transform; }
+.passeia { position: absolute; z-index: 1; left: 0; bottom: 9%; width: calc(var(--w) * 1.32); padding: 0; border: 0; background: none; cursor: pointer; display: grid; justify-items: center; }
 .passeia .nome { position: relative; z-index: 2; margin-top: 4px; padding: 3px 14px 4px; border-radius: 99px; color: var(--vt-tinta); font-weight: 700; } .passeia.is-vez .nome, .passeia:hover .nome { background: var(--vt-tinta); color: var(--vt-cor); }
 .passeia .bn { transition: scale .3s var(--vt-sai); transform-origin: 50% 100%; } .passeia.is-vez .bn { scale: 1.12; }
-.andando .pe { animation: passo 300ms ease-in-out infinite alternate; } .andando .pe + .pe { animation-delay: -300ms; } .andando .bn:not(.pula) .bn-corpo { animation: saltita 300ms ease-in-out infinite alternate; }
-@keyframes passo { from { translate: -4px 0; rotate: -8deg; } to { translate: 4px -6px; rotate: 8deg; } } @keyframes saltita { from { rotate: -1.6deg; } to { translate: 0 -4px; rotate: 1.6deg; } }
 .rua .vt-guia { margin-top: 26px; } .vt-guia-texto { min-height: 84px; align-content: center; } .vt-guia-texto b { font-size: 34px; } .vt-guia-texto span { color: #d3d4db; font-size: 18px; line-height: 1.35; }
 .tela { width: min(1120px, calc(100% - 2 * var(--vt-margem))); margin: 14px auto 0 !important; border-radius: 22px; overflow: hidden; background: #f3f4f6; } .vt .tela img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: 0 0; } .tela .troca { animation: vt-chega .34s var(--vt-sai); }
 

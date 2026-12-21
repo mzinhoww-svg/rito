@@ -7,7 +7,7 @@ Versões novas dos planos A e B, no modo vitrine do [estilo-mongarde](https://gi
 |---|---|---|
 | Ideia | o medo de perder prazo | a bagunça da segunda-feira |
 | Demo no topo | conta um prazo de verdade, em dias úteis | seis bilhetes que a turma arruma |
-| Depois do formulário | painéis com as telas do Rito | a turma andando; escolher um mostra a tela dele |
+| Depois do formulário | painéis com as telas do Rito | a turma na calçada; escolher um mostra a tela dele |
 | Cor do topo | coral `#ff937a`, texto `#2b0a03` | dourado `#f3c14b`, texto `#241700` |
 
 ## Arquivos
