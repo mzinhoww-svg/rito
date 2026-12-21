@@ -43,6 +43,11 @@ export const whatsappLigado = (c = configAcesso()) => !!(c.url && c.chave && c.i
 export function normalizarWhatsapp(v) {
   let d = String(v ?? '').replace(/\D/g, '');
   if (d.startsWith('00')) d = d.slice(2);
+  // discagem de longa distância, como fica salvo em muita agenda: 0 + DDD + número, ou 0 + operadora + DDD + número
+  else if (d.startsWith('0')) {
+    d = d.slice(d.length >= 13 ? 3 : 1);
+    if (d.length !== 10 && d.length !== 11) return null;
+  }
   if ((d.length === 10 || d.length === 11) && !d.startsWith('55')) d = `55${d}`;
   if (d.startsWith('55') && d.length === 12 && /[6-9]/.test(d[4])) d = `${d.slice(0, 4)}9${d.slice(4)}`;
   return /^\d{12,15}$/.test(d) ? d : null;
