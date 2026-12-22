@@ -22,8 +22,18 @@
 		reverse_proxy 127.0.0.1:{$API_PORTA:3000}
 	}
 
-	# página de vendas do Rito (teste grátis pelo WhatsApp)
+	# página de vendas do Rito (teste grátis pelo WhatsApp). A página é vendas-2/a; o resto da pasta vendas/ (fotos) segue servido
 	redir /conheca /conheca/ 308
+	handle /conheca/ {
+		header {
+			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+			X-Content-Type-Options "nosniff"
+			Cache-Control "no-cache"
+		}
+		root * /srv/rito/vendas-2/a
+		rewrite * /
+		file_server
+	}
 	handle_path /conheca/* {
 		header {
 			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
@@ -34,8 +44,18 @@
 		file_server
 	}
 
-	# página de vendas B (teste A/B: a turma de pelúcia), mesmo teste grátis
+	# página de vendas B, mesmo teste grátis. A página é vendas-2/b; o resto da pasta vendas-b/ (bonecos) segue servido
 	redir /conheca-b /conheca-b/ 308
+	handle /conheca-b/ {
+		header {
+			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+			X-Content-Type-Options "nosniff"
+			Cache-Control "no-cache"
+		}
+		root * /srv/rito/vendas-2/b
+		rewrite * /
+		file_server
+	}
 	handle_path /conheca-b/* {
 		header {
 			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
@@ -43,6 +63,21 @@
 			Cache-Control "no-cache"
 		}
 		root * /srv/rito/vendas-b
+		file_server
+	}
+
+	# arquivos das páginas de vendas (estilo, scripts, fontes); as páginas também abrem em /conheca-2/a/ e /conheca-2/b/
+	redir /conheca-2 /conheca-2/a/ 308
+	redir /conheca-2/ /conheca-2/a/ 308
+	redir /conheca-2/a /conheca-2/a/ 308
+	redir /conheca-2/b /conheca-2/b/ 308
+	handle_path /conheca-2/* {
+		header {
+			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+			X-Content-Type-Options "nosniff"
+			Cache-Control "no-cache"
+		}
+		root * /srv/rito/vendas-2
 		file_server
 	}
 

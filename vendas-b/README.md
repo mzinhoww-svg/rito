@@ -1,5 +1,8 @@
 # Página de vendas B do Rito (`/conheca-b/`)
 
+> Esta página está guardada. Quem responde neste endereço é `vendas-2/b/` (ver `vendas-2/README.md`).
+> As imagens dos bonecos desta pasta continuam em uso: não apague.
+
 Variante para teste A/B da página `/conheca/`: a mesma oferta (teste grátis de 14 dias pelo WhatsApp), com uma turma de
 bonecos de pelúcia que representam as partes do Rito. O Caddy da imagem Docker serve esta pasta em `/conheca-b/`
 (ver `deploy/Caddyfile`). O fluxo do teste é o mesmo da página A (ver `vendas/README.md`).

@@ -1,5 +1,8 @@
 # Página de vendas do Rito (`/conheca/`)
 
+> Esta página está guardada. Quem responde neste endereço é `vendas-2/a/` (ver `vendas-2/README.md`).
+> As fotos desta pasta continuam em uso: não apague.
+
 Página estática que vende o Rito e abre o **teste grátis de 14 dias pelo WhatsApp**. O Caddy da imagem Docker serve esta
 pasta em `/conheca/` (ver `deploy/Caddyfile`).
 
