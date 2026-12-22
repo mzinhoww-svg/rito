@@ -143,7 +143,7 @@ import { iniciarTeste } from '/conheca/teste.js?v=6';
     if (andou < 8 && e.type === 'pointerup') { c.vy = -900; c.vx = (Math.random() - 0.5) * 420; c.va = 140; if (c.bicho) falar(c, FALAS[c.dono]); }
     else {
       // a força vem do movimento dos últimos instantes, não do quadro em que soltou
-      c.x = x; c.y = y; c.vx = (x - x0) / dt; c.vy = (y - y0) / dt;
+      c.x = x; c.y = y; c.vx = 1.3 * (x - x0) / dt; c.vy = 1.3 * (y - y0) / dt;
       const v = Math.hypot(c.vx, c.vy), m = 2300;
       if (v > m) { c.vx *= m / v; c.vy *= m / v; }
       if (c.bicho && v > 900) falar(c, GRITOS[grito++ % GRITOS.length]);
