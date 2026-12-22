@@ -29,6 +29,12 @@ export interface SessaoRito {
   };
   /** cargo da pessoa (Recepcionista, Estagiário...): o painel esconde telas; a API confere de novo */
   cargo?: { id: number; nome: string; cor: string; nivel: number; permissoes: PermissoesCargo } | null;
+  /** o que o painel geral do Rito decidiu para o escritório: módulos fora do plano e aviso para todos */
+  plataforma?: {
+    modulos_desligados: string[];
+    aviso: { texto: string; tipo: 'info' | 'alerta'; id: string | null } | null;
+    teste_ate: string | null;
+  };
 }
 
 export type AcaoCargo = 'ver' | 'criar' | 'editar' | 'apagar';
@@ -41,7 +47,8 @@ export interface PermissoesCargo {
 }
 /** a sessão pode usar o módulo? (sem cargo = vale o papel, como sempre foi) */
 export const cargoPode = (s: SessaoRito, modulo: ModuloCargo, acao: AcaoCargo = 'ver') =>
-  !s.cargo || s.usuario.papel === 'dono' || !!s.cargo.permissoes.modulos[modulo]?.includes(acao);
+  !s.plataforma?.modulos_desligados?.includes(modulo)
+  && (!s.cargo || s.usuario.papel === 'dono' || !!s.cargo.permissoes.modulos[modulo]?.includes(acao));
 export const cargoEspecial = (s: SessaoRito, id: string) => !s.cargo || s.usuario.papel === 'dono' || s.cargo.permissoes.especiais.includes(id);
 
 export interface Cargo {
@@ -515,7 +522,10 @@ export async function api<T>(
     const mensagem =
       dados && typeof dados === 'object' && 'erro' in dados && typeof dados.erro === 'string'
         ? dados.erro
-        : `Erro inesperado (HTTP ${resposta.status}).`;
+        // a hospedagem troca o corpo dos 5xx por uma página dela: o motivo que a API mandou não chega aqui
+        : [502, 503, 504].includes(resposta.status)
+          ? 'Este serviço está fora do ar agora. Tente de novo em alguns minutos.'
+          : `Erro inesperado (HTTP ${resposta.status}).`;
     throw new ErroApi(mensagem, resposta.status, dados);
   }
 
@@ -525,7 +535,15 @@ export async function api<T>(
 export const authApi = {
   eu: () => api<SessaoRito>('/api/eu'),
   /** instalação nova (sem escritório) mostra o passo a passo da primeira conta em vez do login */
-  estado: () => api<{ primeira_conta: boolean; cadastro: boolean }>('/api/auth/estado'),
+  estado: () => api<{ primeira_conta: boolean; cadastro: boolean; whatsapp?: boolean; teste?: boolean }>('/api/auth/estado'),
+  /** login pelo WhatsApp: pede o código (a pessoa envia a mensagem pronta e recebe 6 dígitos na resposta) */
+  whatsappCodigo: (whatsapp: string) =>
+    api<{ pedido: string; codigo: string; wa_link: string; numero: string }>('/api/auth/whatsapp/codigo', { method: 'POST', body: { whatsapp } }),
+  whatsappEntrar: (pedido: string, codigo: string) =>
+    api<SessaoRito>('/api/auth/whatsapp/entrar', { method: 'POST', body: { pedido, codigo } }).then((s) => { esquecerEquipe(); return s; }),
+  /** link pessoal que chega no WhatsApp (?acesso=...) */
+  acesso: (acesso: string) =>
+    api<SessaoRito>('/api/auth/acesso', { method: 'POST', body: { acesso } }).then((s) => { esquecerEquipe(); return s; }),
   entrar: (email: string, senha: string) =>
     // a equipe escolhida é de quem estava logado neste navegador: outra pessoa (ou outro escritório) começa em "todas"
     api<SessaoRito>('/api/auth/entrar', { method: 'POST', body: { email, senha } }).then((s) => { esquecerEquipe(); return s; }),

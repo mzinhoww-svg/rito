@@ -2,7 +2,7 @@
 // Instalação nova, sem nenhum escritório no banco: abre o passo a passo da primeira conta (escritório → você →
 // acesso → quem fez o Rito → revisar). O servidor só aceita esse cadastro enquanto não existe escritório.
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { ArrowLeft, ArrowRight, Building2, CalendarClock, Check, ExternalLink, KeyRound, MessageCircle, ShieldCheck, UserRound, Users } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Building2, CalendarClock, Check, ExternalLink, KeyRound, Mail, MessageCircle, ShieldCheck, Smartphone, UserRound, Users } from 'lucide-react';
 import { authApi, ErroApi, type SessaoRito } from '../lib/api';
 import { CONTRIBUIDORES, linkSeguir } from '../lib/pedagio';
 
@@ -11,9 +11,21 @@ interface Props {
 }
 
 export function TelaAuth({ onAutenticado }: Props) {
-  const [estado, setEstado] = useState<{ primeira_conta: boolean } | null>(null);
+  const [estado, setEstado] = useState<{ primeira_conta: boolean; whatsapp?: boolean } | null>(null);
+  const [erroLink, setErroLink] = useState<string | null>(null);
   useEffect(() => {
+    // link pessoal que chega no WhatsApp (teste grátis): ?acesso=... entra direto e some da barra de endereço
+    const acesso = new URLSearchParams(window.location.search).get('acesso');
+    if (acesso) {
+      window.history.replaceState(null, '', window.location.pathname);
+      authApi.acesso(acesso).then(onAutenticado).catch((err) => {
+        setErroLink(err instanceof ErroApi ? err.message : 'Não deu para entrar pelo link.');
+        authApi.estado().then(setEstado).catch(() => setEstado({ primeira_conta: false }));
+      });
+      return;
+    }
     authApi.estado().then(setEstado).catch(() => setEstado({ primeira_conta: false }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (
@@ -21,17 +33,21 @@ export function TelaAuth({ onAutenticado }: Props) {
       {/* foto: colunata em preto e branco (Pexels 21263262, a mesma da landing; ver landing/CREDITOS.md) */}
       <img className="k-auth-foto" src="/entrada-colunas.webp" alt="" />
       <div className="k-auth-veu" />
-      {estado && (estado.primeira_conta ? <PrimeiraConta onAutenticado={onAutenticado} /> : <Entrar onAutenticado={onAutenticado} />)}
+      {estado && (estado.primeira_conta
+        ? <PrimeiraConta onAutenticado={onAutenticado} />
+        : <Entrar onAutenticado={onAutenticado} whatsapp={!!estado.whatsapp} avisoInicial={erroLink} />)}
     </div>
   );
 }
 
 // ---------- entrar ----------
-function Entrar({ onAutenticado }: Props) {
+// Com o WhatsApp ligado na instalação, a entrada padrão é número + código; o e-mail e senha seguem numa aba.
+function Entrar({ onAutenticado, whatsapp, avisoInicial }: Props & { whatsapp: boolean; avisoInicial: string | null }) {
+  const [modo, setModo] = useState<'whatsapp' | 'email'>(whatsapp ? 'whatsapp' : 'email');
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [carregando, setCarregando] = useState(false);
-  const [erro, setErro] = useState<string | null>(null);
+  const [erro, setErro] = useState<string | null>(avisoInicial);
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
@@ -49,15 +65,19 @@ function Entrar({ onAutenticado }: Props) {
   return (
     <div className="k-auth-palco">
       <Lateral>
-        <h1>O escritório em ordem,<br />sem perder <em>um prazo</em>.</h1>
+        <h1>O escritório em ordem,{' '}<br />sem perder <em>um prazo</em>.</h1>
         <ul className="k-auth-pontos">
           <li><CalendarClock className="w-4 h-4" strokeWidth={1.8} /><span><b>Radar</b>prazos e intimações do dia</span></li>
           <li><MessageCircle className="w-4 h-4" strokeWidth={1.8} /><span><b>WhatsApp</b>um número por equipe</span></li>
           <li><ShieldCheck className="w-4 h-4" strokeWidth={1.8} /><span><b>Cargos</b>cada um vê o que precisa</span></li>
         </ul>
       </Lateral>
+      {modo === 'whatsapp' ? (
+        <EntrarWhatsapp onAutenticado={onAutenticado} trocar={() => { setErro(null); setModo('email'); }} avisoInicial={avisoInicial} />
+      ) : (
       <form onSubmit={enviar} className="k-auth-form k-auth-cartao">
         <h2>Entrar</h2>
+        {whatsapp && <Abas modo="email" trocar={() => { setErro(null); setModo('whatsapp'); }} />}
         <label className="k-campo">
           <span>E-mail</span>
           <input className="k-input" type="email" required autoComplete="email" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -73,7 +93,121 @@ function Entrar({ onAutenticado }: Props) {
         </button>
         <p className="k-auth-nota">Não tem acesso? Peça ao responsável do escritório para adicionar você em Equipe.</p>
       </form>
+      )}
     </div>
+  );
+}
+
+function Abas({ modo, trocar }: { modo: 'whatsapp' | 'email'; trocar: () => void }) {
+  return (
+    <div className="k-auth-abas" role="tablist">
+      <button type="button" role="tab" aria-selected={modo === 'whatsapp'} onClick={modo === 'whatsapp' ? undefined : trocar}>
+        <Smartphone className="w-4 h-4" strokeWidth={1.8} />WhatsApp
+      </button>
+      <button type="button" role="tab" aria-selected={modo === 'email'} onClick={modo === 'email' ? undefined : trocar}>
+        <Mail className="w-4 h-4" strokeWidth={1.8} />E-mail
+      </button>
+    </div>
+  );
+}
+
+// Número → o WhatsApp abre com a mensagem pronta → a resposta traz 6 dígitos → entra.
+// O código só vale se a mensagem saiu do mesmo número digitado (o servidor confere).
+function EntrarWhatsapp({ onAutenticado, trocar, avisoInicial }: Props & { trocar: () => void; avisoInicial: string | null }) {
+  const [numero, setNumero] = useState('');
+  const [pedido, setPedido] = useState<{ pedido: string; codigo: string; wa_link: string; numero: string } | null>(null);
+  const [otp, setOtp] = useState('');
+  const [abriu, setAbriu] = useState(false);
+  const [carregando, setCarregando] = useState(false);
+  const [erro, setErro] = useState<string | null>(avisoInicial);
+
+  async function pedirCodigo(e: FormEvent) {
+    e.preventDefault();
+    setErro(null);
+    setCarregando(true);
+    try {
+      setPedido(await authApi.whatsappCodigo(numero));
+      setOtp('');
+      setAbriu(false);
+    } catch (err) {
+      setErro(err instanceof ErroApi ? err.message : 'Não deu para pedir o código. Tente de novo.');
+    } finally {
+      setCarregando(false);
+    }
+  }
+
+  async function entrar(e: FormEvent) {
+    e.preventDefault();
+    if (!pedido) return;
+    setErro(null);
+    setCarregando(true);
+    try {
+      onAutenticado(await authApi.whatsappEntrar(pedido.pedido, otp));
+    } catch (err) {
+      setErro(err instanceof ErroApi ? err.message : 'Não deu para entrar. Tente de novo.');
+    } finally {
+      setCarregando(false);
+    }
+  }
+
+  if (!pedido) {
+    return (
+      <form onSubmit={pedirCodigo} className="k-auth-form k-auth-cartao">
+        <h2>Entrar</h2>
+        <Abas modo="whatsapp" trocar={trocar} />
+        <label className="k-campo">
+          <span>Seu WhatsApp</span>
+          <input className="k-input" type="tel" inputMode="tel" required autoComplete="tel-national" autoFocus placeholder="(11) 98765-4321"
+            value={numero} onChange={(e) => setNumero(e.target.value)} />
+        </label>
+        {erro && <div role="alert" className="k-auth-erro">{erro}</div>}
+        <button type="submit" disabled={carregando || numero.replace(/\D/g, '').length < 10} className="k-botao k-botao-escuro k-auth-principal">
+          {carregando ? 'Preparando…' : 'Receber código no WhatsApp'}
+          {!carregando && <ArrowRight className="w-4 h-4" />}
+        </button>
+        <p className="k-auth-nota">Sem senha: o código chega no seu WhatsApp e vale 10 minutos.<br />Ainda não usa o Rito? <a href="/conheca/#teste" className="underline underline-offset-2">Teste 14 dias</a>.</p>
+      </form>
+    );
+  }
+
+  return (
+    <form onSubmit={entrar} className="k-auth-form k-auth-cartao">
+      <h2>Confirme pelo WhatsApp</h2>
+      <ol className="k-auth-wa-passos">
+        <li data-feito={abriu || undefined}>
+          <span>1</span>
+          <div>
+            <b>Envie a mensagem pronta</b>
+            <small>Ela leva o código {pedido.codigo}. Mande do número <span className="whitespace-nowrap">{pedido.numero}</span>.</small>
+          </div>
+        </li>
+        <li>
+          <span>2</span>
+          <div>
+            <b>Digite os 6 números da resposta</b>
+            <small>Chega em poucos segundos.</small>
+          </div>
+        </li>
+      </ol>
+      <a className="k-botao k-auth-principal k-auth-wa" href={pedido.wa_link} target="_blank" rel="noopener noreferrer" onClick={() => setAbriu(true)}>
+        <MessageCircle className="w-4 h-4" strokeWidth={2} />Abrir o WhatsApp
+      </a>
+      <label className="k-campo">
+        <span>Código</span>
+        <input className="k-input k-auth-otp" inputMode="numeric" autoComplete="one-time-code" maxLength={7} required placeholder="000 000"
+          value={otp} onChange={(e) => setOtp(e.target.value.replace(/[^\d ]/g, ''))} />
+      </label>
+      {erro && <div role="alert" className="k-auth-erro">{erro}</div>}
+      <div className="k-auth-acoes">
+        <button type="button" className="k-botao" onClick={() => { setPedido(null); setErro(null); }}>
+          <ArrowLeft className="w-4 h-4" />Voltar
+        </button>
+        <button type="submit" disabled={carregando || otp.replace(/\D/g, '').length !== 6} className="k-botao k-botao-escuro k-auth-principal">
+          {carregando ? 'Entrando…' : 'Entrar'}
+          {!carregando && <ArrowRight className="w-4 h-4" />}
+        </button>
+      </div>
+    </form>
   );
 }
 
@@ -148,7 +282,7 @@ function PrimeiraConta({ onAutenticado }: Props) {
   return (
     <div className="k-auth-palco">
       <Lateral>
-        <h1>Vamos montar o<br /><em>seu escritório</em>.</h1>
+        <h1>Vamos montar o{' '}<br /><em>seu escritório</em>.</h1>
         <ol className="k-auth-passos">
           {passos.map((p, n) => {
             const I = p.icone;

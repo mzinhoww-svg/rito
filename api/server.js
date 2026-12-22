@@ -40,6 +40,12 @@ import { rotasAuditoria, registrarAuditoria } from './src/auditoria.js';
 import { rotasLgpd } from './src/rotas-lgpd.js';
 import { rotasConexoes } from './src/rotas-conexoes.js';
 import { rotaWebhookWhatsapp } from './src/webhook-whatsapp.js';
+import { rotaWebhookAcesso } from './src/acesso-whatsapp.js';
+import { rotasAdmin, carregarConfigAdmin, rotaWebhookPagamento } from './src/admin-geral.js';
+// muda a cada publicação (reinício): o painel /admin/ compara e oferece recarregar
+const VERSAO_PAINEL = Date.now().toString(36);
+import { modulosDesligados } from './src/plataforma.js';
+import { moduloDaRota } from './src/cargos.js';
 import { rotaWebhookMeta, rotasMeta } from './src/meta.js';
 import { rotasCerebro } from './src/cerebro.js';
 import { rotasAutos } from './src/autos.js';
@@ -201,6 +207,10 @@ export async function tratar(req, res) {
     }
     // mensagens do WhatsApp vindas da Meta ou do gateway (sem login; token na URL e, na Meta, assinatura do corpo cru)
     if (await rotaWebhookWhatsapp(req, res, caminho, url)) return;
+    // teste grátis e login pelo WhatsApp: o wa-gateway avisa quem mandou o código (token na URL, assinatura opcional)
+    if (await rotaWebhookAcesso(req, res, caminho, url, lerCruLimitado, enviar)) return;
+    // mensalidade do Rito paga online: o Asaas ou o Stripe avisa (token ou assinatura; desligado sem as variáveis)
+    if (await rotaWebhookPagamento(req, res, caminho, lerCruLimitado, enviar)) return;
     // Lead Ads e Direct do Instagram vindos da Meta (sem login; token na URL e assinatura do corpo cru com o App Secret)
     if (await rotaWebhookMeta(req, res, caminho, url)) return;
     // site do escritório (a landing): textos e fotos, só leitura e públicos por natureza
@@ -223,6 +233,15 @@ export async function tratar(req, res) {
       // token (antes, bastava o formato do cabeçalho para mandar 8 MB sem autenticar)
       || (COLETOR_AGENTE.test(caminho) && req.method === 'POST');
     const corpo = ehUploadDoc ? null : await lerJson(req);
+
+    // painel geral do revendedor (/admin/): sessão própria, fora dos escritórios (src/admin-geral.js)
+    if (!ehUploadDoc && caminho.startsWith('/api/admin/')) {
+      res.setHeader('X-Rito-Versao', VERSAO_PAINEL); // a página /admin/ aberta há tempos percebe que subiu versão nova
+      if (['/api/admin/codigo', '/api/admin/entrar', '/api/admin/senha'].includes(caminho)) verificarLimiteEscritaPublico(req, caminho);
+      const adm = await rotasAdmin(req, res, caminho, corpo, url);
+      if (!adm) return; // a rota já respondeu sozinha (planilha CSV)
+      return enviar(res, adm[0], adm[1]);
+    }
 
     // painel do escritório chamando com a chave de integração (sem cookie)
     if (!ehUploadDoc) {
@@ -262,6 +281,11 @@ export async function tratar(req, res) {
     if (!u) return enviar(res, 401, { erro: 'Entre na sua conta para continuar.' });
     req.usuarioId = u.id;
     verificarLimiteEscritaUsuario(req, u, caminho);
+    // módulo desligado pelo painel geral (plano ou escritório): a API recusa, o painel esconde (src/plataforma.js)
+    const modRota = moduloDaRota(caminho, req.method)?.modulo;
+    if (modRota && (await modulosDesligados(u.conta_id)).includes(modRota)) {
+      return enviar(res, 403, { erro: 'Este recurso não faz parte do plano do seu escritório. Fale com o Rito para liberar.' });
+    }
     // token de API só de leitura: só GET; nenhum token troca senha
     // token do Rito Coletor: só as rotas do coletor (src/coletor.js confere o resto)
     if (u.via_token && u.escopo === 'coletor' && !caminho.startsWith('/api/coletor/agente/')) return enviar(res, 403, { erro: 'Este token só serve ao Rito Coletor.' });
@@ -374,6 +398,13 @@ export async function tratar(req, res) {
   }
 }
 
+async function lerCruLimitado(req, limite = 64 * 1024) {
+  const partes = [];
+  let n = 0;
+  for await (const p of req) { n += p.length; if (n > limite) { req.destroy(); throw new ErroHttp(413, 'Conteúdo grande demais.'); } partes.push(p); }
+  return Buffer.concat(partes);
+}
+
 export function criarServidor() {
   const servidor = http.createServer((req, res) => {
     // nenhuma falha de uma requisição derruba o processo
@@ -399,6 +430,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const aplicadas = await migrar(path.join(PASTA, 'migracoes'));
   if (aplicadas.length) console.log('Migrações aplicadas:', aplicadas.join(', '));
   await conferirPapelDaAplicacao(); // recusa subir se a aplicação passaria por cima da RLS
+  // teste grátis, dias de teste e cadastro mudados no painel geral valem por cima das variáveis de ambiente
+  await carregarConfigAdmin().catch((e) => console.error('[admin] ajustes da plataforma:', e.message));
   const porta = Number(process.env.PORT) || 3000;
   const servidor = criarServidor().listen(porta, process.env.HOST || '127.0.0.1', () => console.log(`Rito API em http://${process.env.HOST || '127.0.0.1'}:${porta}`));
   // desligamento limpo (deploy/restart): para de aceitar conexões, deixa as requisições em andamento terminarem
