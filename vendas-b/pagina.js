@@ -1,409 +1,233 @@
-// Página de vendas B: a pilha de segunda para limpar, a turma de pelúcia desfilando, as portas do Cadeado e o mesmo
-// teste grátis pelo WhatsApp da página A (POST /api/auth/teste com origem 'b').
-// A pilha segue a ideia das "cartas" do modo vitrine do estilo Mongarde (github.com/xCONEx/estilo-mongarde, MIT).
-document.documentElement.classList.add('js');
-const calmo = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const $ = (id) => document.getElementById(id);
-const el = (tag, classe, texto) => { const e = document.createElement(tag); if (classe) e.className = classe; if (texto != null) e.textContent = texto; return e; };
-const repetir = (e, classe) => { if (calmo || !e) return; e.classList.remove(classe); void e.offsetWidth; e.classList.add(classe); };
+// Página de vendas B: a bagunça que a turma arruma, a tela de cada boneco, as portas do Cadeado e o crachá do teste.
+import { $, el, repetir, calmo, pedirOlhar } from '/conheca/comum.js?v=6';
+import { iniciarTeste } from '/conheca/teste.js?v=6';
 
-const nav = $('nav');
-const aoRolar = () => nav.classList.toggle('rolou', window.scrollY > $('topo').offsetHeight - 90);
-window.addEventListener('scroll', aoRolar, { passive: true });
-aoRolar();
-
-const FICHAS = {
-  prazo: {
-    titulo: 'Prazo cuida da sua pauta.',
-    texto: 'A tela de entrada é o Radar: o que vence hoje, as audiências, as intimações para ler e os andamentos novos. Os prazos são contados com o calendário forense de cada tribunal, e o que venceu sobe para o topo em vermelho.',
-    lista: ['Intimações do DJEN pela OAB de cada advogado', 'Andamentos pelo DataJud, do CNJ, sem caçar no site do tribunal'],
-    foto: 'radar', alt: 'Radar do Rito: prazos de hoje, audiências, intimações e andamentos novos',
-  },
-  pasta: {
-    titulo: 'Pasta guarda cada processo.',
-    texto: 'A ficha do processo junta andamentos, prazos e documentos. O editor de peças usa os modelos do escritório e confere as citações de lei. E a petição sai pelo PJe sem sair do Rito.',
-    lista: ['Peças a partir dos modelos do escritório', 'Petição pelo PJe direto da ficha'],
-    foto: 'processos', alt: 'Lista de processos do Rito com tribunal, cliente e último andamento',
-  },
-  zap: {
-    titulo: 'Zap atende o WhatsApp do escritório.',
-    texto: 'Um número para a equipe inteira, com setores como Família, Trabalhista e Recepção, cada um com fila e responsável. Notas internas que o cliente não vê e respostas rápidas para o que se repete.',
-    lista: ['Vários números e setores com fila própria', 'Um assistente recebe quem ainda não é cliente e passa para a pessoa certa'],
-    foto: 'whatsapp', alt: 'Caixa de WhatsApp do Rito com setores, fila de conversas e a conversa aberta',
-  },
-  balanca: {
-    titulo: 'Balança fecha as contas.',
-    texto: 'Contratos de honorários, parcelas, horas, despesas e faturas no mesmo lugar. Você vê quem pagou, quem atrasou e quanto o escritório tem a receber no mês.',
-    lista: ['Parcelas e atrasos à vista', 'Horas e despesas lançadas por processo'],
-    foto: 'financeiro', alt: 'Financeiro do Rito com contratos de honorários, recebimentos e faturas',
-  },
-  martelo: {
-    titulo: 'Martelo é quem junta a turma.',
-    texto: 'Clientes, agenda e equipe ficam com ele. A ficha do cliente tem CPF ou CNPJ conferidos, casos, documentos pendentes e conversas. A agenda da semana mostra audiências e perícias, e lembra o cliente pelo WhatsApp.',
-    lista: ['Agenda da equipe com lembrete ao cliente', 'Convites para advogados, estagiários e secretaria, cada um com o seu cargo'],
-    foto: 'agenda', alt: 'Agenda semanal do Rito com audiências e compromissos da equipe',
-  },
-  vitrine: {
-    titulo: 'Vitrine é o site do escritório.',
-    texto: 'Cada escritório ganha a própria página, dentro das regras de publicidade da OAB (Provimento 205/2021). Textos, fotos, áreas de atuação e endereço você muda no painel, sem chamar ninguém.',
-    lista: ['Quem preenche o formulário vira contato no Rito, com o consentimento da LGPD guardado', 'O botão de WhatsApp cai direto na fila da equipe'],
-    foto: 'site', alt: 'Site de escritório feito com o Rito, com áreas de atuação em cartões',
-  },
-};
-
-// ---------- a pilha de segunda ----------
-const CARTAS = [
-  { quem: 'prazo', de: 'Diário de Justiça', sobre: 'Intimação nova, TJSP', destaque: 'Contestar em 15 dias úteis.', texto: 'Cliente: Oficina Boa Rota.', sim: 'Contei os dias. Já está na pauta.', nao: 'Fica em “não lidas”, bem à vista.' },
-  { quem: 'zap', de: 'WhatsApp', sobre: 'Contato novo, 8h12', destaque: '“Fui demitido ontem. E agora?”', texto: 'Ainda não é cliente.', sim: 'Passei para a fila da Trabalhista.', nao: 'Fica na fila da Recepção.' },
-  { quem: 'balanca', de: 'Honorários', sobre: 'Livraria Aurora', destaque: 'Parcela atrasada há 12 dias.', texto: 'R$ 2.800,00', sim: 'Virou tarefa de hoje.', nao: 'Continua na lista de atrasados.' },
-  { quem: 'martelo', de: 'Agenda', sobre: 'Audiência amanhã, 14h', destaque: 'Falta avisar a Helena.', texto: 'O lembrete vai pelo WhatsApp.', sim: 'Lembrete enviado para a Helena.', nao: 'Tudo bem. A audiência segue na agenda.' },
-  { quem: 'vitrine', de: 'Site do escritório', sobre: 'Formulário, ontem à noite', destaque: '“Vocês cuidam de inventário?”', texto: 'Ela deixou nome e telefone.', sim: 'Virou contato, com o consentimento guardado.', nao: 'Fica nos contatos novos.' },
-];
+// ---------- a bagunça: cartões e bonecos com peso, que dá para jogar; "Arrumar tudo" leva cada um para a sua vaga ----------
 {
-  const caixa = $('pilha'), mascote = $('mascote');
-  const conta = el('span', 'caixa-conta'), pilha = el('div', 'pilha'), nao = el('button', 'botao botao-fosco', 'Depois'), sim = el('button', 'botao botao-cheio', 'Resolver'), fala = el('p', 'caixa-fala');
-  const topo = el('div', 'caixa-topo'), pe = el('div', 'caixa-pe');
-  topo.append(el('b', '', 'A pilha de segunda'), conta);
-  fala.setAttribute('role', 'status'); nao.type = 'button'; sim.type = 'button';
-  pe.append(nao, sim, fala); caixa.append(topo, pilha, pe);
-  let n = 0, feitas = 0, gesto = null;
-  CARTAS.forEach((c) => { new Image().src = `bonecos/${c.quem}.webp`; });
+  const arena = $('arena'), botao = $('arrumar'), balao = $('balao'), vagas = [...arena.querySelectorAll('.vaga')];
+  const corpos = [...arena.querySelectorAll('.solto')].map((e, i) => ({ e, i, bicho: e.classList.contains('bicho'), dono: e.dataset.dono, x: 0, y: 0, vx: 0, vy: 0, a: 0, va: 0, w: 0, h: 0 }));
+  const donos = corpos.filter((c) => !c.bicho).map((c) => c.dono);
+  const FALAS = { zap: 'Já respondi.', prazo: 'Contei os dias.', balanca: 'Já cobrei.', martelo: 'Avisei a cliente.', pasta: 'Guardei na ficha.', vitrine: 'Contato salvo.' };
+  const GRITOS = ['Uou!', 'De novo!', 'Eita!', 'Oba!'];
+  let W = 0, H = 0, ordem = false, naTela = false, rodando = false, antes = 0, preso = null, mexeu = false, grito = 0, fimBalao = 0, desde = 0;
 
-  // quem cuida daquele assunto senta na borda da caixa
-  const senta = (quem) => { mascote.className = `mascote b-${quem}`; mascote.querySelector('img').src = `bonecos/${quem}.webp`; repetir(mascote, 'chega'); };
-  const atual = () => pilha.querySelector('.carta:not(.foi)');
-  const arrumar = () => {
-    pilha.querySelectorAll('.carta:not(.foi)').forEach((c, i) => { c.style.setProperty('--n', Math.min(i, 3)); c.setAttribute('aria-hidden', String(i > 0)); });
-    const r = CARTAS.length - n;
-    conta.textContent = r ? `${r} para decidir` : 'nada pendente';
+  function medir() {
+    const larg = arena.clientWidth;
+    if (larg === W && arena.clientHeight === H) return false;
+    W = larg; H = arena.clientHeight;
+    const cols = W > 720 ? 3 : 2, linhas = vagas.length / cols, p = 12, cabeca = 42, vw = (W - p * (cols + 1)) / cols, vh = (H - cabeca - p * linhas) / linhas;
+    arena.style.setProperty('--lc', `${Math.min(236, cols === 3 ? W * 0.205 : vw - 20)}px`);
+    arena.style.setProperty('--lb', `${Math.min(152, cols === 3 ? W * 0.125 : vw * 0.45)}px`);
+    vagas.forEach((v, i) => {
+      const x = p + (i % cols) * (vw + p), y = cabeca + Math.floor(i / cols) * (vh + p);
+      Object.assign(v.style, { width: `${vw}px`, height: `${vh}px`, transform: `translate(${x}px, ${y}px)` });
+      v.style.setProperty('--espera', `${i * 60}ms`);
+    });
+    corpos.forEach((c) => {
+      c.w = c.e.offsetWidth; c.h = c.e.offsetHeight;
+      const k = donos.indexOf(c.dono), x = p + (k % cols) * (vw + p), y = cabeca + Math.floor(k / cols) * (vh + p);
+      c.ox = c.bicho ? x + vw - c.w / 2 - 14 : x + c.w / 2 + 10;
+      c.oy = c.bicho ? y + vh - c.h / 2 - 8 : y + c.h / 2 + 10;
+    });
+    return true;
+  }
+  const pintar = () => {
+    for (const c of corpos) c.e.style.transform = `translate(${(c.x - c.w / 2).toFixed(1)}px, ${(c.y - c.h / 2).toFixed(1)}px) rotate(${c.a.toFixed(2)}deg)`;
+    pedirOlhar();
   };
-  function comecar() {
-    n = 0; feitas = 0; nao.hidden = false; sim.textContent = 'Resolver'; fala.textContent = 'Arraste o papel ou use os botões.';
-    pilha.replaceChildren(...CARTAS.map((c, i) => {
-      const a = el('article', `carta c-${c.quem}`);
-      a.style.zIndex = CARTAS.length - i;
-      a.append(el('b', '', c.de), el('small', '', c.sobre), el('strong', '', c.destaque), el('p', '', c.texto), el('i', 'sela sim', 'Resolvido'), el('i', 'sela nao', 'Depois'));
-      return a;
-    }));
-    arrumar(); senta(CARTAS[0].quem);
+  function falar(c, texto) {
+    balao.textContent = texto;
+    const m = balao.offsetWidth;
+    balao.style.transform = `translate(${Math.min(Math.max(8, c.x - m / 2), W - m - 8)}px, ${Math.max(8, c.y - c.h / 2 - 48)}px)`;
+    balao.classList.add('mostra');
+    clearTimeout(fimBalao); fimBalao = setTimeout(() => balao.classList.remove('mostra'), 1500);
   }
-  function decidir(ok) {
-    const a = atual(), c = CARTAS[n];
-    if (!a) return;
-    a.classList.add('foi');
-    a.style.transform = `translateX(${ok ? 130 : -130}%) rotate(${ok ? 14 : -14}deg)`;
-    setTimeout(() => a.remove(), 400);
-    n++; if (ok) feitas++;
-    fala.textContent = ok ? c.sim : c.nao;
-    arrumar();
-    if (n < CARTAS.length) { senta(CARTAS[n].quem); return; }
-    const f = el('div', 'pilha-fim'), link = el('a', 'botao botao-cheio', 'Fazer isso no meu escritório');
-    link.href = '#teste'; link.addEventListener('click', focarTeste);
-    f.append(el('h2', '', 'Mesa limpa.'), el('p', '', `${feitas === 1 ? '1 resolvida' : `${feitas} resolvidas`} de ${CARTAS.length}. No Rito, a pilha é a do seu escritório.`), link);
-    pilha.append(f); nao.hidden = true; sim.textContent = 'Jogar de novo'; senta('martelo');
-    setTimeout(() => repetir(mascote, 'oba'), 350);
+
+  function espalhar(deCima) {
+    ordem = false; arena.classList.remove('em-ordem'); botao.textContent = 'Arrumar tudo'; desde = performance.now();
+    corpos.forEach((c, i) => {
+      if (deCima) { c.x = c.w / 2 + ((i * 0.381966 * 1.7) % 1) * (W - c.w); c.y = -c.h * 0.6 - (i % 4) * 90 - i * 24; c.vx = (Math.random() - 0.5) * 500; c.vy = 0; }
+      else { c.vx = (Math.random() - 0.5) * 1500; c.vy = -500 - Math.random() * 900; }
+      c.va = (Math.random() - 0.5) * 320;
+    });
+    acordar();
   }
-  nao.addEventListener('click', () => decidir(false));
-  sim.addEventListener('click', () => (n === CARTAS.length ? comecar() : decidir(true)));
-  const marcar = (a, dx) => { a.querySelector('.sim').style.opacity = Math.min(1, Math.max(0, dx / 90)); a.querySelector('.nao').style.opacity = Math.min(1, Math.max(0, -dx / 90)); };
-  pilha.addEventListener('pointerdown', (e) => { const a = atual(); if (a && !e.button && a.contains(e.target)) { gesto = { a, x: e.clientX, dx: 0 }; pilha.setPointerCapture(e.pointerId); } });
-  pilha.addEventListener('pointermove', (e) => { if (!gesto) return; gesto.dx = e.clientX - gesto.x; gesto.a.classList.add('solta'); gesto.a.style.transform = `translateX(${gesto.dx}px) rotate(${gesto.dx / 22}deg)`; marcar(gesto.a, gesto.dx); });
+  function arrumar() {
+    ordem = true; preso = null; desde = performance.now(); arena.classList.add('em-ordem'); botao.textContent = 'Bagunçar de novo';
+    balao.classList.remove('mostra');
+    corpos.forEach((c) => { c.feito = false; });
+    if (calmo) { corpos.forEach((c) => { c.x = c.ox; c.y = c.oy; c.a = 0; }); pintar(); return; }
+    acordar();
+  }
+
+  function passo(dt) {
+    const chao = H - 6;
+    for (const c of corpos) {
+      if (preso?.c === c) {
+        const nx = preso.x, ny = preso.y;
+        c.vx = c.vx * 0.6 + ((nx - c.x) / dt) * 0.4; c.vy = c.vy * 0.6 + ((ny - c.y) / dt) * 0.4;
+        c.x = nx; c.y = ny; c.a += (Math.max(-16, Math.min(16, c.vx * 0.012)) - c.a) * 0.15; continue;
+      }
+      c.vy += 2300 * dt; c.vx *= 0.998;
+      c.x += c.vx * dt; c.y += c.vy * dt; c.a += c.va * dt; c.va *= 0.985;
+      const lim = c.bicho ? 9 : 13;
+      if (c.a > lim) { c.a = lim; c.va *= -0.3; } else if (c.a < -lim) { c.a = -lim; c.va *= -0.3; }
+    }
+    // caixas se empurram pelo lado em que se cruzam menos; quem está na mão não cede
+    for (let r = 0; r < 4; r++) {
+      for (let i = 0; i < corpos.length; i++) for (let j = i + 1; j < corpos.length; j++) {
+        const a = corpos[i], b = corpos[j], dx = b.x - a.x, dy = b.y - a.y;
+        const cx = (a.w + b.w) * 0.45 - Math.abs(dx), cy = (a.h + b.h) * 0.45 - Math.abs(dy);
+        if (cx <= 0 || cy <= 0) continue;
+        const fa = preso?.c === a ? 0 : preso?.c === b ? 1 : 0.5, fb = 1 - fa;
+        if (cx < cy) {
+          const s = dx < 0 ? -1 : 1; a.x -= s * cx * fa; b.x += s * cx * fb;
+          const v = (b.vx - a.vx) * s; if (v < 0) { a.vx += v * s * 0.65 * fa * 2 * 0.8; b.vx -= v * s * 0.65 * fb * 2 * 0.8; }
+        } else {
+          const s = dy < 0 ? -1 : 1; a.y -= s * cy * fa; b.y += s * cy * fb;
+          const v = (b.vy - a.vy) * s;
+          if (v < 0) { a.vy += v * s * 0.58 * fa * 2 * 0.9; b.vy -= v * s * 0.58 * fb * 2 * 0.9; const m = (a.vx + b.vx) / 2; a.vx += (m - a.vx) * 0.12; b.vx += (m - b.vx) * 0.12; }
+        }
+      }
+      for (const c of corpos) {
+        const mx = c.w * 0.47, my = c.h * 0.49;
+        if (c.x < mx) { c.x = mx; if (c.vx < 0) c.vx *= -0.45; } else if (c.x > W - mx) { c.x = W - mx; if (c.vx > 0) c.vx *= -0.45; }
+        if (c.y > chao - my) { c.y = chao - my; if (c.vy > 0) { if (c.vy > 520 && c.bicho) repetir(c.e, 'bateu'); c.vy *= c.vy > 160 ? -0.34 : 0; c.va += c.vx * 0.05; } c.vx *= 0.93; c.va *= 0.8; }
+      }
+    }
+  }
+  function quadro(t) {
+    if (!rodando) return;
+    const dt = Math.min(0.033, (t - antes) / 1000 || 0.016); antes = t;
+    let vivo = false;
+    if (ordem) {
+      for (const c of corpos) {
+        if (t - desde < donos.indexOf(c.dono) * 60) { vivo = true; continue; }
+        const k = 1 - Math.exp(-dt * 9);
+        c.x += (c.ox - c.x) * k; c.y += (c.oy - c.y) * k; c.a += (0 - c.a) * k;
+        if (Math.hypot(c.ox - c.x, c.oy - c.y) > 0.4) vivo = true;
+        else { c.x = c.ox; c.y = c.oy; c.a = 0; }
+        if (!c.feito && Math.hypot(c.ox - c.x, c.oy - c.y) < 6) { c.feito = true; if (c.bicho) repetir(c.e.firstElementChild, 'oba'); }
+      }
+      if (!vivo && W > 720) falar(corpos.find((c) => c.bicho && c.dono === 'balanca'), 'Pronto. Tudo no lugar.');
+    } else {
+      const n = 3; for (let i = 0; i < n; i++) passo(dt / n);
+      vivo = preso || t - desde < 900 || corpos.some((c) => Math.abs(c.vx) + Math.abs(c.vy) > 26);
+    }
+    pintar();
+    rodando = Boolean(vivo) && naTela;
+    if (rodando) requestAnimationFrame(quadro);
+  }
+  function acordar() { if (rodando || !naTela) return; rodando = true; antes = performance.now(); requestAnimationFrame(quadro); }
+
+  const ponto = (e) => { const r = arena.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  arena.addEventListener('pointerdown', (e) => {
+    const alvo = e.target.closest('.solto'), c = alvo && corpos.find((k) => k.e === alvo);
+    if (!c || e.button || calmo) return;
+    mexeu = true;
+    if (ordem) { ordem = false; arena.classList.remove('em-ordem'); botao.textContent = 'Arrumar tudo'; }
+    const [x, y] = ponto(e);
+    preso = { c, id: e.pointerId, x: c.x, y: c.y, dx: x - c.x, dy: y - c.y, andou: 0, rastro: [[e.timeStamp, c.x, c.y]] };
+    desde = performance.now(); c.e.classList.add('pegou'); arena.setPointerCapture(e.pointerId); acordar();
+  });
+  arena.addEventListener('pointermove', (e) => {
+    if (!preso || e.pointerId !== preso.id) return;
+    const [x, y] = ponto(e), nx = x - preso.dx, ny = y - preso.dy;
+    preso.andou += Math.abs(nx - preso.x) + Math.abs(ny - preso.y);
+    preso.x = Math.min(Math.max(nx, preso.c.w / 2), W - preso.c.w / 2); preso.y = Math.min(Math.max(ny, preso.c.h * 0.4), H - preso.c.h / 2);
+    preso.rastro.push([e.timeStamp, preso.x, preso.y]); while (preso.rastro.length > 2 && e.timeStamp - preso.rastro[0][0] > 90) preso.rastro.shift();
+  });
   const largar = (e) => {
-    if (!gesto) return;
-    const { a, dx } = gesto; gesto = null; a.classList.remove('solta');
-    if (e.type === 'pointerup' && Math.abs(dx) > 90) { decidir(dx > 0); return; }
-    a.style.transform = ''; marcar(a, 0);
+    if (!preso || e.pointerId !== preso.id) return;
+    const { c, andou, rastro, x, y } = preso, [t0, x0, y0] = rastro[0], dt = Math.max(0.03, (e.timeStamp - t0) / 1000); preso = null; c.e.classList.remove('pegou'); desde = performance.now();
+    if (andou < 8 && e.type === 'pointerup') { c.vy = -900; c.vx = (Math.random() - 0.5) * 420; c.va = 140; if (c.bicho) falar(c, FALAS[c.dono]); }
+    else {
+      // a força vem do movimento dos últimos instantes, não do quadro em que soltou
+      c.x = x; c.y = y; c.vx = 1.3 * (x - x0) / dt; c.vy = 1.3 * (y - y0) / dt;
+      const v = Math.hypot(c.vx, c.vy), m = 2300;
+      if (v > m) { c.vx *= m / v; c.vy *= m / v; }
+      if (c.bicho && v > 900) falar(c, GRITOS[grito++ % GRITOS.length]);
+    }
+    acordar();
   };
-  pilha.addEventListener('pointerup', largar); pilha.addEventListener('pointercancel', largar);
-  comecar();
+  arena.addEventListener('pointerup', largar); arena.addEventListener('pointercancel', largar);
+  arena.addEventListener('dragstart', (e) => e.preventDefault());
+  botao.addEventListener('click', () => {
+    mexeu = true;
+    if (!ordem) { arrumar(); return; }
+    if (calmo) { corpos.forEach((c, i) => { c.x = c.w / 2 + ((i * 0.65) % 1) * (W - c.w); c.y = H - c.h / 2 - 8 - (i % 3) * H * 0.24; c.a = (i % 5) * 4 - 8; }); ordem = false; arena.classList.remove('em-ordem'); botao.textContent = 'Arrumar tudo'; pintar(); return; }
+    espalhar(false);
+  });
+
+  medir();
+  let caiu = false;
+  if (calmo) { naTela = true; arrumar(); } else corpos.forEach((c) => { c.x = -999; c.y = -999; });
+  pintar();
+  new IntersectionObserver(([i]) => {
+    naTela = i.isIntersecting;
+    if (!naTela) return;
+    if (!caiu && !calmo) {
+      caiu = true; espalhar(true);
+      // quem só olha também vê a turma arrumar
+      setTimeout(() => { if (!mexeu && !document.hidden) arrumar(); }, 4200);
+    } else acordar();
+  }).observe(arena);
+  new ResizeObserver(() => { if (!medir()) return; if (ordem) corpos.forEach((c) => { c.x = c.ox; c.y = c.oy; }); pintar(); acordar(); }).observe(arena);
 }
 
-// ---------- o desfile ----------
-const calcada = $('calcada'), balao = $('balao'), ficha = $('ficha');
-const bonecos = [...calcada.querySelectorAll('.boneco')];
-const FALAS = {
-  prazo: ['Vence amanhã. Já avisei a equipe.', 'Contei pelo calendário do TJSP.'], pasta: ['Saiu andamento novo no TJSP.', 'Achei o contrato. Estava na ficha.'],
-  balanca: ['Três parcelas entram esta semana.', 'Honorário do Souza caiu hoje.'], martelo: ['Audiência às 14h. Lembrete enviado.', 'Pauta de amanhã pronta.'],
-  zap: ['Cliente novo na fila da Família.', 'Mandei o andamento para a cliente.'], vitrine: ['Chegou contato pelo site.', 'Troquei a foto da fachada.'],
+// ---------- cada tela tem um dono ----------
+const FICHAS = {
+  prazo: ['sol', 'Prazo não deixa o dia pegar ninguém de surpresa.', 'O Radar abre com o que vence hoje, as audiências e as intimações para ler. A conta segue o calendário forense do tribunal.', ['Intimações do DJEN pela OAB de cada advogado', 'Andamentos pelo DataJud, do CNJ'], 'radar', 'Radar do Rito: prazos de hoje, audiências, intimações e andamentos novos'],
+  zap: ['menta', 'Zap atende e passa para a pessoa certa.', 'O WhatsApp do escritório inteiro num lugar, com setores, fila e responsável. Nota interna o cliente não vê.', ['Vários números, cada setor com a sua fila', 'Um assistente recebe quem ainda não é cliente'], 'whatsapp', 'Caixa de WhatsApp do Rito com setores, fila de conversas e a conversa aberta'],
+  pasta: ['azul', 'Pasta sabe onde está cada processo.', 'Andamentos, prazos e documentos na mesma ficha. O editor de peças usa os modelos do escritório e confere as citações de lei.', ['Peças a partir dos modelos do escritório', 'Petição pelo PJe direto da ficha'], 'processos', 'Lista de processos do Rito com tribunal, cliente e último andamento'],
+  balanca: ['lilas', 'Balança lembra de quem ficou devendo.', 'Contratos de honorários, parcelas, horas e despesas. Você vê quem pagou, quem atrasou e quanto falta entrar.', ['Parcelas e atrasos à vista', 'Horas e despesas lançadas por processo'], 'financeiro', 'Financeiro do Rito com contratos de honorários, recebimentos e faturas'],
+  martelo: ['coral', 'Martelo chama a pauta da semana.', 'Audiências, perícias e reuniões da equipe na mesma agenda, com lembrete para o cliente pelo WhatsApp.', ['Agenda da equipe com lembrete ao cliente', 'Convites para advogados, estagiários e secretaria'], 'agenda', 'Agenda semanal do Rito com audiências e compromissos da equipe'],
+  vitrine: ['rosa', 'Vitrine cuida da porta da frente.', 'O escritório ganha um site próprio, dentro das regras de publicidade da OAB (Provimento 205/2021). Você troca textos e fotos pelo painel.', ['Quem preenche o formulário vira contato no Rito', 'O botão de WhatsApp cai direto na fila da equipe'], 'site', 'Site de escritório feito com o Rito, com áreas de atuação em cartões'],
 };
-let largura = 0, passo = 0, volta = 0, desloca = 0, alvoDesloca = null, parado = calmo, descansaAte = 0, naTela = false, escolhido = null, fimBalao = 0, falando = null;
-
-function medir() {
-  largura = calcada.clientWidth;
-  const w = bonecos[3].offsetWidth;
-  passo = Math.max(w * 1.28, (largura + w * 1.3) / bonecos.length);
-  volta = passo * bonecos.length;
-  posicionar();
-}
-const xDe = (i) => { const w = bonecos[i].offsetWidth; return ((((i * passo + desloca) % volta) + volta) % volta) - passo / 2 - w / 2; };
-function posicionar() {
-  bonecos.forEach((b, i) => { b.style.transform = `translateX(${xDe(i).toFixed(1)}px)`; });
-  if (falando) {
-    const i = bonecos.indexOf(falando), meia = balao.offsetWidth / 2 + 10, c = xDe(i) + falando.offsetWidth / 2;
-    balao.style.left = `${Math.min(Math.max(c, meia), largura - meia)}px`;
-  }
-}
-function falar(b, texto) {
-  falando = b; balao.textContent = texto;
-  const corpo = b.querySelector('.boneco-corpo');
-  balao.style.bottom = `${calcada.clientHeight - (b.offsetTop + corpo.offsetTop) + 14}px`;
-  balao.classList.add('mostra'); posicionar();
-  clearTimeout(fimBalao);
-  fimBalao = setTimeout(() => { balao.classList.remove('mostra'); }, 3000);
-}
-const andar = (sim) => calcada.classList.toggle('andando', sim);
-
-let antes = 0;
-function quadro(t) {
-  const dt = Math.min(50, t - antes); antes = t;
-  if (naTela && !document.hidden) {
-    let anda = false;
-    if (alvoDesloca != null) {
-      const falta = alvoDesloca - desloca;
-      if (Math.abs(falta) < 1) { desloca = alvoDesloca; alvoDesloca = null; } else { desloca += falta * Math.min(1, dt / 160); anda = Math.abs(falta) > 12; }
-      posicionar();
-    } else if (!parado && !arrasto && t > descansaAte) { desloca += dt * 0.055; anda = true; posicionar(); }
-    andar(anda);
-  }
-  requestAnimationFrame(quadro);
-}
-
-function escolher(nome, { centro = true } = {}) {
-  const f = FICHAS[nome], i = bonecos.findIndex((b) => b.dataset.boneco === nome), b = bonecos[i];
-  bonecos.forEach((x) => { x.setAttribute('aria-selected', String(x === b)); x.tabIndex = x === b ? 0 : -1; });
-  ficha.setAttribute('aria-labelledby', b.id);
-  if (centro) {
-    // leva o escolhido ao meio pelo caminho mais curto e deixa a turma parada um pouco
-    const d = largura / 2 - (xDe(i) + b.offsetWidth / 2);
-    alvoDesloca = desloca + d;
-    if (calmo) { desloca = alvoDesloca; alvoDesloca = null; posicionar(); }
-    descansaAte = performance.now() + 9000;
-    repetir(b, 'pula');
-    const falas = FALAS[nome];
-    falar(b, falas[Math.floor(Math.random() * falas.length)]);
-  }
-  if (escolhido === nome) return;
-  escolhido = nome;
-  ficha.dataset.boneco = nome;
-  $('ficha-titulo').textContent = f.titulo; $('ficha-texto').textContent = f.texto;
-  $('ficha-lista').replaceChildren(...f.lista.map((t) => el('li', '', t)));
+const abas = [...document.querySelectorAll('#chamada button')], tela = $('tela');
+let aberta = '';
+function chamar(quem, conta = true) {
+  const [cor, titulo, texto, lista, foto, alt] = FICHAS[quem];
+  abas.forEach((b) => { const sim = b.dataset.quem === quem; b.setAttribute('aria-selected', String(sim)); b.tabIndex = sim ? 0 : -1; if (sim && conta) repetir(b.querySelector('.boneco'), 'oba'); });
+  if (aberta === quem) return;
+  aberta = quem;
+  tela.className = `tela cor-${cor}`; tela.setAttribute('aria-labelledby', `aba-${quem}`);
+  $('t-titulo').textContent = titulo; $('t-texto').textContent = texto; $('t-lista').replaceChildren(...lista.map((t) => el('li', '', t)));
   const nova = new Image();
-  nova.onload = () => { if (escolhido === nome) { $('ficha-foto').src = nova.src; $('ficha-foto').alt = f.alt; } };
-  nova.src = `/conheca/fotos/${f.foto}.webp`;
-  if (centro) repetir(ficha, 'troca');
+  nova.onload = () => { if (aberta === quem) { $('t-foto').src = nova.src; $('t-foto').alt = alt; if (conta) repetir(tela, 'troca'); } };
+  nova.src = `/conheca/fotos/${foto}.webp`;
 }
-
-let arrasto = null, arrastou = false;
-calcada.addEventListener('pointerdown', (e) => { if (e.button) return; arrasto = { x: e.clientX, d: desloca, id: e.pointerId }; arrastou = false; alvoDesloca = null; });
-window.addEventListener('pointermove', (e) => {
-  if (!arrasto || e.pointerId !== arrasto.id) return;
-  const dx = e.clientX - arrasto.x;
-  if (Math.abs(dx) > 6) arrastou = true;
-  if (arrastou) { desloca = arrasto.d + dx; posicionar(); }
+abas.forEach((b, i) => {
+  b.classList.add(`cor-${FICHAS[b.dataset.quem][0]}`);
+  b.addEventListener('click', () => chamar(b.dataset.quem));
+  b.addEventListener('keydown', (e) => {
+    const j = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: abas.length - 1 }[e.key];
+    if (j == null) return;
+    e.preventDefault(); const outra = abas[(j + abas.length) % abas.length]; outra.focus(); chamar(outra.dataset.quem);
+  });
 });
-const soltar = () => { if (arrasto) { arrasto = null; if (arrastou) descansaAte = performance.now() + 2500; } };
-window.addEventListener('pointerup', soltar); window.addEventListener('pointercancel', soltar);
-bonecos.forEach((b) => {
-  b.addEventListener('click', (e) => { if (arrastou && e.detail) return; escolher(b.dataset.boneco); });
-  b.addEventListener('dragstart', (e) => e.preventDefault());
-  b.addEventListener('focus', () => { descansaAte = performance.now() + 9000; });
-});
-calcada.addEventListener('keydown', (e) => {
-  const i = bonecos.indexOf(document.activeElement);
-  const j = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: bonecos.length - 1 }[e.key];
-  if (i < 0 || j == null) return;
-  e.preventDefault();
-  const b = bonecos[(j + bonecos.length) % bonecos.length];
-  b.focus({ preventScroll: true }); escolher(b.dataset.boneco);
-});
-const botaoParar = $('parar');
-botaoParar.hidden = calmo;
-botaoParar.addEventListener('click', () => {
-  parado = !parado; descansaAte = 0;
-  botaoParar.textContent = parado ? 'Pôr a turma para andar' : 'Parar a turma';
-});
-new ResizeObserver(medir).observe(calcada);
-new IntersectionObserver(([i]) => { naTela = i.isIntersecting; }).observe(calcada);
-medir();
-escolher('prazo', { centro: false });
-requestAnimationFrame(quadro);
-// de vez em quando alguém que está à vista conta o que está fazendo
-let vez = 0;
-setInterval(() => {
-  if (!naTela || document.hidden || parado || arrasto || performance.now() < descansaAte) return;
-  const aVista = bonecos.filter((b, i) => { const x = xDe(i); return x > largura * 0.08 && x + b.offsetWidth < largura * 0.8; });
-  const b = aVista[vez++ % (aVista.length || 1)];
-  if (b) { const falas = FALAS[b.dataset.boneco]; falar(b, falas[vez % falas.length]); }
-}, 4600);
-
-// ---------- olhos: seguem o cursor (ou o campo que está sendo preenchido) e piscam ----------
-const donos = [...document.querySelectorAll('.boneco, .mascote, .deco, .fim-b')];
-let alvo = { x: innerWidth * 0.4, y: innerHeight * 0.6 }, pedidoOlhar = 0;
-function olhar() {
-  pedidoOlhar = 0;
-  for (const dono of donos) for (const o of dono.querySelectorAll('.olho')) {
-    const r = o.getBoundingClientRect();
-    if (r.bottom < 0 || r.top > innerHeight) continue;
-    const dx = alvo.x - (r.left + r.width / 2), dy = alvo.y - (r.top + r.height / 2), d = Math.hypot(dx, dy) || 1, max = r.width * 0.2 * Math.min(1, d / 220);
-    o.firstChild.style.setProperty('--px', `${(dx / d) * max}px`);
-    o.firstChild.style.setProperty('--py', `${(dy / d) * max * 1.2}px`);
-  }
-}
-const pedirOlhar = () => { if (!pedidoOlhar) pedidoOlhar = requestAnimationFrame(olhar); };
-window.addEventListener('pointermove', (e) => { alvo = { x: e.clientX, y: e.clientY }; pedirOlhar(); }, { passive: true });
-window.addEventListener('scroll', pedirOlhar, { passive: true });
-document.addEventListener('focusin', (e) => {
-  if (!e.target.closest('.cartao-teste')) return;
-  const r = e.target.getBoundingClientRect();
-  alvo = { x: r.left + r.width / 2, y: r.top + r.height / 2 }; pedirOlhar();
-});
-pedirOlhar();
-if (!calmo) donos.forEach((b) => {
-  const piscar = () => { b.classList.add('piscando'); setTimeout(() => b.classList.remove('piscando'), 130); setTimeout(piscar, 2200 + Math.random() * 4200); };
-  setTimeout(piscar, 1500 + Math.random() * 3000);
-});
+chamar('prazo', false);
 
 // ---------- as portas do Cadeado ----------
 const PORTAS = [['Clientes', ['adv', 'sec']], ['Agenda', ['adv', 'sec']], ['Processo liberado', ['adv', 'est']], ['Processo em segredo', ['adv']], ['Honorários', ['adv']], ['Registro de acessos', ['adv']]];
 const DITOS = { adv: 'É a responsável pelo escritório. Pode entrar em tudo.', sec: 'Clientes e agenda, sim. O resto fica fechado.', est: 'Só o processo que liberaram para ele.', fora: 'Nem a maçaneta. Cada escritório é separado no próprio banco de dados.' };
-const crachas = [...document.querySelectorAll('.crachas button')], cadeado = document.querySelector('.deco-cadeado');
-$('portas').append(...PORTAS.map(([nome]) => { const li = el('li'), folha = el('span', 'folha'); folha.append(el('i')); li.append(el('b', '', nome), el('span', 'estado'), folha); return li; }));
+const crachas = [...document.querySelectorAll('.crachas button')];
+$('portas').append(...PORTAS.map(([nome]) => { const li = el('li'), folha = el('span', 'folha', nome); folha.setAttribute('aria-hidden', 'true'); folha.append(el('i')); li.append(el('b', '', nome), el('span', 'estado'), folha); return li; }));
 function bater(cargo, conta = true) {
   crachas.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.cargo === cargo)));
-  [...$('portas').children].forEach((li, i) => { const abre = PORTAS[i][1].includes(cargo); li.classList.toggle('aberta', abre); li.querySelector('.estado').textContent = abre ? 'aberta' : 'fechada'; });
+  [...$('portas').children].forEach((li, i) => { const abre = PORTAS[i][1].includes(cargo); li.classList.toggle('aberta', abre); li.querySelector('.estado').textContent = abre ? 'pode entrar' : 'fechada'; });
   $('portas-fala').textContent = DITOS[cargo];
-  if (conta) repetir(cadeado, 'oba');
+  if (conta) repetir(document.querySelector('.porteiro'), 'oba');
 }
 crachas.forEach((c) => c.addEventListener('click', () => bater(c.dataset.cargo)));
 bater('sec', false);
 
-// a turma do fim sobe quando a seção chega
-const fimTurma = document.querySelector('.fim-turma');
-new IntersectionObserver(([i], o) => { if (i.isIntersecting) { fimTurma.classList.add('visto'); o.disconnect(); } }, { threshold: 0.2 }).observe(fimTurma);
+// ---------- crachá e teste grátis ----------
+const campos = $('form-teste').elements, naFoto = document.querySelector('.cracha .boneco');
+campos.nome.addEventListener('input', () => { $('cracha-nome').textContent = campos.nome.value.trim().split(/\s+/).slice(0, 2).join(' ').slice(0, 28) || 'Seu nome aqui'; });
+campos.escritorio.addEventListener('input', () => { $('cracha-casa').textContent = campos.escritorio.value.trim().slice(0, 40) || 'Seu escritório'; });
+const festa = () => repetir(naFoto, 'oba');
+iniciarTeste({ origem: 'b', aoPedir: festa, aoEntrar: festa });
 
-const espia = document.querySelector('.deco-espia');
-const comemorar = () => repetir(espia, 'oba');
-function focarTeste() { setTimeout(() => (form.hidden ? cartao : form.elements.nome).focus({ preventScroll: true }), 450); }
-
-// ---------- teste grátis (o mesmo fluxo da página A) ----------
-const cartao = document.getElementById('teste');
-const form = document.getElementById('form-teste');
-const erroGeral = form.querySelector('.teste-erro');
-const botao = form.querySelector('button[type=submit]');
-let pedido = null;
-let acompanhando = null;
-
-function mostrar(passo) {
-  cartao.querySelectorAll('.teste-passo').forEach((el) => { el.hidden = el.dataset.passo !== passo; });
-}
-
-async function api(metodo, caminho, corpo) {
-  const res = await fetch(caminho, {
-    method: metodo,
-    credentials: 'same-origin',
-    headers: corpo ? { 'Content-Type': 'application/json' } : {},
-    body: corpo ? JSON.stringify(corpo) : undefined,
-  });
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(json.erro || 'Não deu certo agora. Tente de novo.'), { status: res.status });
-  return json;
-}
-
-fetch('/api/auth/estado').then((r) => r.json()).then((e) => { if (!e.teste) mostrar('fechado'); }).catch(() => {});
-
-document.querySelectorAll('a[href="#teste"]').forEach((a) => a.addEventListener('click', () => {
-  setTimeout(() => (form.hidden ? cartao : form.elements.nome).focus({ preventScroll: true }), 450);
-}));
-
-function erroCampo(nome, msg) {
-  const input = form.elements[nome];
-  const el = document.getElementById(`erro-${nome}`);
-  input.setAttribute('aria-invalid', msg ? 'true' : 'false');
-  if (msg) input.setAttribute('aria-describedby', el.id); else input.removeAttribute('aria-describedby');
-  el.textContent = msg || '';
-  el.hidden = !msg;
-  return !msg;
-}
-const digitos = (v) => String(v || '').replace(/\D/g, '');
-const validarNome = () => erroCampo('nome', form.elements.nome.value.trim().length < 2 ? 'Escreva seu nome.' : '');
-const validarWhats = () => {
-  const d = digitos(form.elements.whatsapp.value);
-  return erroCampo('whatsapp', d.length < 10 || d.length > 13 ? 'Confira o número, com DDD.' : '');
-};
-form.elements.nome.addEventListener('blur', () => form.elements.nome.value && validarNome());
-form.elements.whatsapp.addEventListener('blur', () => form.elements.whatsapp.value && validarWhats());
-
-form.elements.whatsapp.addEventListener('input', (e) => {
-  const d = digitos(e.target.value).replace(/^55(?=\d{10,11}$)/, '').slice(0, 11);
-  if (d.length < 3) return;
-  const meio = d.length > 10 ? 7 : 6;
-  e.target.value = `(${d.slice(0, 2)}) ${d.slice(2, meio)}${d.length > meio ? `-${d.slice(meio)}` : ''}`;
-});
-
-form.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  erroGeral.hidden = true;
-  const ok = [validarNome(), validarWhats()].every(Boolean);
-  if (!ok) { form.querySelector('[aria-invalid=true]').focus(); return; }
-  botao.setAttribute('aria-busy', 'true');
-  botao.disabled = true;
-  botao.textContent = 'Preparando seu acesso…';
-  try {
-    const r = await api('POST', '/api/auth/teste', {
-      nome: form.elements.nome.value.trim(),
-      whatsapp: form.elements.whatsapp.value,
-      escritorio: form.elements.escritorio.value.trim() || undefined,
-      origem: 'b',
-    });
-    pedido = r.pedido;
-    document.getElementById('teste-codigo').textContent = r.codigo;
-    document.getElementById('teste-wa').href = r.wa_link;
-    mostrar('whatsapp');
-    document.getElementById('teste-wa').focus();
-    repetir(espia, 'oba');
-    acompanhar();
-  } catch (err) {
-    if (err.status === 403) { mostrar('fechado'); return; }
-    erroGeral.textContent = err.message;
-    erroGeral.hidden = false;
-  } finally {
-    botao.removeAttribute('aria-busy');
-    botao.disabled = false;
-    botao.textContent = 'Receber meu acesso';
-  }
-});
-
-document.getElementById('teste-voltar').addEventListener('click', () => {
-  clearTimeout(acompanhando);
-  pedido = null;
-  mostrar('dados');
-  form.elements.whatsapp.focus();
-});
-
-function acompanhar(inicio = Date.now()) {
-  clearTimeout(acompanhando);
-  if (!pedido) return;
-  const espera = document.getElementById('teste-espera');
-  if (Date.now() - inicio > 30 * 60000) { espera.textContent = 'O código venceu. Corrija os dados e peça outro.'; return; }
-  acompanhando = setTimeout(async () => {
-    if (document.hidden) return acompanhar(inicio);
-    try {
-      const s = await api('GET', `/api/auth/teste/${pedido}`);
-      if (s.confirmado) return entrar();
-      if (s.expirado) { espera.textContent = 'O código venceu. Corrija os dados e peça outro.'; return; }
-    } catch { /* rede oscilou: tenta de novo */ }
-    acompanhar(inicio);
-  }, 2500);
-}
-document.addEventListener('visibilitychange', () => { if (!document.hidden && pedido) acompanhar(); });
-
-async function entrar() {
-  mostrar('pronto');
-  comemorar();
-  try {
-    await api('POST', `/api/auth/teste/${pedido}`, {});
-    setTimeout(() => { window.location.href = '/'; }, calmo ? 0 : 900);
-  } catch {
-    document.getElementById('teste-pronto-texto').textContent = 'Seu escritório foi criado. Toque no link que chegou no seu WhatsApp para entrar.';
-  }
-}
+const fim = $('fim-turma');
+new IntersectionObserver(([i], o) => { if (i.isIntersecting) { repetir(fim, 'oba'); o.disconnect(); } }, { threshold: 0.3 }).observe(fim);

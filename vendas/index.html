@@ -3,51 +3,118 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Rito, o sistema que lê o Diário e conta os prazos do escritório</title>
-  <meta name="description" content="O Rito busca as intimações no DJEN pela OAB, conta os prazos e junta processos, clientes, WhatsApp e honorários num painel só. Teste 14 dias pelo WhatsApp.">
-  <meta name="theme-color" content="#0d1220">
-  <meta property="og:title" content="O Diário sai todo dia. O Rito lê por você.">
-  <meta property="og:description" content="Teste 14 dias: deixe seu nome e WhatsApp e receba o acesso em segundos.">
+  <title>Rito, o escritório de advocacia numa mesa só</title>
+  <meta name="description" content="Prazos, processos, WhatsApp e honorários do escritório numa mesa só. Resolva a mesa de exemplo, conte um prazo e teste 14 dias pelo WhatsApp.">
+  <meta name="theme-color" content="#eceef2">
+  <meta name="robots" content="noindex">
+  <meta property="og:title" content="A turma já separou o seu dia.">
+  <meta property="og:description" content="Prazos, processos, WhatsApp e honorários numa mesa só. Teste 14 dias: o acesso chega no seu WhatsApp.">
   <meta property="og:image" content="fotos/compartilhar.jpg">
   <meta property="og:type" content="website">
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="preload" href="fontes/oswald.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="fontes/plex-sans.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="estilo.css?v=5">
-  <script src="pagina.js?v=5" type="module"></script>
+  <link rel="icon" href="/conheca/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/conheca/fontes/plus-jakarta-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/conheca/base.css?v=6">
+  <link rel="stylesheet" href="estilo.css?v=6">
+  <script type="module" src="pagina.js?v=6"></script>
 </head>
 <body>
   <a class="pular" href="#teste">Pular para o teste grátis</a>
 
   <header class="nav" id="nav">
-    <a class="nav-marca" href="#topo" aria-label="Rito, início"><img src="favicon.svg" alt="" width="34" height="34">Rito</a>
-    <nav class="trilho" aria-label="Seções">
-      <a href="#prazo">Prazo</a>
-      <a href="#caso">Um caso</a>
-      <a href="#honorarios">Honorários</a>
-      <a href="#seguranca">Sigilo</a>
-      <a href="#duvidas">Dúvidas</a>
-    </nav>
-    <div class="nav-acoes">
-      <a class="nav-entrar" href="/">Entrar</a>
-      <a class="botao botao-pequeno" href="#teste">Testar grátis</a>
-    </div>
+    <a class="nav-marca" href="#topo" aria-label="Rito, início"><img src="/conheca/favicon.svg" alt="" width="40" height="40">Rito</a>
+    <nav class="nav-links" aria-label="Seções"><a href="#prazo">Prazos</a><a href="#partes">O sistema</a><a href="#duvidas">Dúvidas</a></nav>
+    <div class="nav-acoes"><a class="nav-entrar" href="/">Entrar</a><a class="botao botao-pequeno" href="#teste">Testar grátis</a></div>
   </header>
 
   <main>
-    <!-- abertura: o mural de publicações corre no fundo e o Rito marca as que são do escritório de exemplo -->
     <section class="topo" id="topo">
-      <div class="mural" id="mural" aria-hidden="true"></div>
-      <div class="dentro topo-grade">
-        <div class="topo-texto">
-          <h1><span class="frase">O Diário sai todo dia.</span> <span class="frase"><span class="grifo">O Rito lê<svg viewBox="0 0 300 24" preserveAspectRatio="none" aria-hidden="true"><path d="M4 15C60 6 130 4 296 9M40 20c70-6 140-8 220-7"/></svg></span> por você.</span></h1>
-          <p class="topo-sub">Ele busca as intimações no DJEN pela OAB de cada advogado, conta o prazo e põe na pauta da equipe. Processos, clientes, WhatsApp e honorários ficam no mesmo painel.</p>
-          <p class="achadas" id="achadas" hidden><span class="achadas-n" id="achadas-n">0</span><span>publicações do escritório de exemplo<br>achadas enquanto você lê isto</span></p>
+      <div class="dentro topo-texto">
+        <h1><span id="saudacao">Bom dia.</span> <span class="linha2">A turma já separou <span class="nq">o seu <span class="boneco b-prazo na-frase sem-pes" aria-hidden="true"><img class="pe pe-e" src="/conheca-b/bonecos/prazo-pe.webp" alt="" width="160" height="124"><img class="pe pe-d" src="/conheca-b/bonecos/prazo-pe.webp" alt="" width="160" height="124"><span class="corpo"><img src="/conheca-b/bonecos/prazo.webp" alt="" width="497" height="560"><span class="olho"><i></i></span><span class="olho"><i></i></span></span></span> dia.</span></span></h1>
+        <p class="lead">O Rito junta prazos, processos, WhatsApp e honorários do escritório numa mesa só. Esta aqui é de exemplo: pode resolver.</p>
+        <div class="topo-acoes"><a class="botao" href="#teste">Testar 14 dias grátis</a><a class="botao botao-claro" href="#partes">Ver o sistema</a></div>
+      </div>
+      <div class="dentro">
+        <div class="mesa-dia" id="mesa">
+          <section class="bloco pauta" aria-labelledby="pauta-t"><div class="bloco-topo"><h2 id="pauta-t">Sua mesa</h2><span id="hoje"></span></div><ul id="pauta"></ul></section>
+          <section class="bloco palavra" id="palavra" aria-live="polite"><p class="fala" id="fala"></p><div class="ator" id="ator"></div><p class="ator-nome" id="ator-nome"></p></section>
+          <div class="lateral">
+            <section class="bloco medidor" aria-labelledby="med-t"><h2 id="med-t">Dia resolvido</h2>
+              <div class="tubo"><svg viewBox="0 0 300 130" aria-hidden="true"><rect x="13" y="13" width="274" height="104" rx="52" class="trilho"/><path id="nivel" class="nivel" pathLength="100" d="M150 13H235a52 52 0 0 1 0 104H65a52 52 0 0 1 0-104H150"/></svg><p><b id="porcento">0%</b><span id="faltam"></span></p></div></section>
+            <section class="bloco mensagem" aria-labelledby="msg-t"><h2 id="msg-t">Depois disso</h2><ul><li><b>14h30</b><span>Audiência da Clara Mendes</span></li><li><b>16h</b><span>Reunião, Construtora Horizonte</span></li></ul></section>
+          </div>
+          <div class="confete" id="confete" aria-hidden="true"></div>
         </div>
+        <p class="aviso centro">Nomes e números inventados.</p>
+      </div>
+    </section>
+
+    <section class="secao" id="prazo">
+      <div class="dentro">
+        <div class="cabeca"><h2>Saiu no Diário. Vence quando?</h2><p class="lead">Mude a data e o tamanho do prazo. A conta pula fim de semana, feriado e recesso, como o Rito faz com cada intimação que chega.</p></div>
+        <div class="conta-caixa"><span class="boneco b-prazo sentado" aria-hidden="true"><img class="pe pe-e" src="/conheca-b/bonecos/prazo-pe.webp" alt="" width="160" height="124" loading="lazy"><img class="pe pe-d" src="/conheca-b/bonecos/prazo-pe.webp" alt="" width="160" height="124" loading="lazy"><span class="corpo"><img src="/conheca-b/bonecos/prazo.webp" alt="" width="497" height="560" loading="lazy"><span class="olho"><i></i></span><span class="olho"><i></i></span></span></span>
+        <div class="mesa">
+          <form class="mesa-lado" id="conta">
+            <label class="campo"><span>Disponibilizado no DJEN em</span><input type="date" id="conta-data" value="2026-12-17" min="2025-01-01" max="2030-12-31" required></label>
+            <fieldset class="escolha">
+              <legend>Prazo em dias úteis</legend>
+              <div class="segmento">
+                <label><input type="radio" name="dias" value="5"><span>5</span></label>
+                <label><input type="radio" name="dias" value="10"><span>10</span></label>
+                <label><input type="radio" name="dias" value="15" checked><span>15</span></label>
+                <label><input type="radio" name="dias" value="30"><span>30</span></label>
+              </div>
+            </fieldset>
+            <div class="vence" aria-live="polite">
+              <p class="vence-rotulo">Vence em</p>
+              <p class="vence-dia"><span class="circulo"><b id="vence-dia">12 fev</b><svg viewBox="0 0 300 90" preserveAspectRatio="none" aria-hidden="true"><path d="M152 6C78 4 10 18 8 46c-2 30 82 40 150 38 70-2 136-14 134-42C290 16 214 4 120 10"/></svg></span></p>
+              <p class="vence-extra" id="vence-extra">sexta-feira, 12/02/2027</p>
+            </div>
+            <dl class="contas">
+              <div><dt>Publicado</dt><dd id="c-pub">18 dez</dd></div>
+              <div><dt>Dias corridos</dt><dd id="c-corridos">56</dd></div>
+              <div><dt>Parados no recesso</dt><dd id="c-parados">32</dd></div>
+            </dl>
+          </form>
+          <div class="mesa-meses">
+            <div class="meses" id="meses" tabindex="0" role="group" aria-label="Calendário da contagem"></div>
+            <p class="dia-dito" id="dia-dito" aria-live="polite">Toque num dia para ver por que ele conta ou não.</p>
+            <ul class="legenda">
+              <li><i class="q q-conta"></i>conta</li><li><i class="q q-recesso"></i>recesso</li><li><i class="q q-feriado"></i>feriado</li><li><i class="q q-vence"></i>vencimento</li>
+            </ul>
+          </div>
+        </div></div>
+        <p class="aviso">Conta com feriados nacionais, para mostrar a regra. No sistema entram os do seu tribunal e os do escritório.</p>
+      </div>
+    </section>
+
+    <section class="secao" id="partes">
+      <div class="dentro">
+        <div class="cabeca"><h2>Ninguém aqui trabalha sozinho.</h2><p class="lead">Seis partes do Rito, cada uma com quem cuida dela. As telas são de verdade, os clientes são inventados.</p></div>
+        <div class="partes">
+          <article class="parte larga cor-menta"><span class="boneco b-zap" aria-hidden="true"><img class="pe pe-e" src="/conheca-b/bonecos/zap-pe.webp" alt="" width="160" height="124" loading="lazy"><img class="pe pe-d" src="/conheca-b/bonecos/zap-pe.webp" alt="" width="160" height="124" loading="lazy"><span class="corpo"><img src="/conheca-b/bonecos/zap.webp" alt="" width="560" height="510" loading="lazy"><span class="olho"><i></i></span><span class="olho"><i></i></span></span></span><div><h3>O WhatsApp é da equipe inteira</h3><p>Setores, fila e responsável no mesmo número. Nota interna o cliente não vê.</p></div><figure class="recorte "><img src="fotos/whatsapp.webp" alt="Caixa de WhatsApp do Rito com setores, fila e conversa aberta" width="1440" height="900" loading="lazy"></figure></article>
+          <article class="parte cor-lilas"><span class="boneco b-balanca" aria-hidden="true"><img class="pe pe-e" src="/conheca-b/bonecos/balanca-pe.webp" alt="" width="160" height="124" loading="lazy"><img class="pe pe-d" src="/conheca-b/bonecos/balanca-pe.webp" alt="" width="160" height="124" loading="lazy"><span class="corpo"><img src="/conheca-b/bonecos/balanca.webp" alt="" width="474" height="560" loading="lazy"><span class="olho"><i></i></span><span class="olho"><i></i></span></span></span><div><h3>Honorário atrasado aparece</h3><p>Contratos, parcelas, horas e despesas, com o que falta entrar no mês.</p></div><figure class="recorte zoom"><img src="fotos/financeiro.webp" alt="Financeiro do Rito com recebimentos e valores em atraso" width="1440" height="900" loading="lazy"></figure></article>
+          <article class="parte cor-azul"><span class="boneco b-pasta" aria-hidden="true"><img class="pe pe-e" src="/conheca-b/bonecos/pasta-pe.webp" alt="" width="160" height="124" loading="lazy"><img class="pe pe-d" src="/conheca-b/bonecos/pasta-pe.webp" alt="" width="160" height="124" loading="lazy"><span class="corpo"><img src="/conheca-b/bonecos/pasta.webp" alt="" width="560" height="526" loading="lazy"><span class="olho"><i></i></span><span class="olho"><i></i></span></span></span><div><h3>O processo tem ficha própria</h3><p>Andamentos, prazos, documentos e a petição pelo PJe no mesmo lugar.</p></div><figure class="recorte zoom"><img src="fotos/processos.webp" alt="Lista de processos do Rito com cliente e último andamento" width="1440" height="900" loading="lazy"></figure></article>
+          <article class="parte larga cor-coral"><span class="boneco b-martelo" aria-hidden="true"><img class="pe pe-e" src="/conheca-b/bonecos/martelo-pe.webp" alt="" width="160" height="124" loading="lazy"><img class="pe pe-d" src="/conheca-b/bonecos/martelo-pe.webp" alt="" width="160" height="124" loading="lazy"><span class="corpo"><img src="/conheca-b/bonecos/martelo.webp" alt="" width="560" height="557" loading="lazy"><span class="olho"><i></i></span><span class="olho"><i></i></span></span></span><div><h3>A pauta da semana, com aviso ao cliente</h3><p>Audiências, perícias e reuniões da equipe. O lembrete vai pelo WhatsApp.</p></div><figure class="recorte "><img src="fotos/agenda.webp" alt="Agenda semanal do Rito com audiências da equipe" width="1440" height="900" loading="lazy"></figure></article>
+          <article class="parte meia cor-rosa"><span class="boneco b-vitrine" aria-hidden="true"><img class="pe pe-e" src="/conheca-b/bonecos/vitrine-pe.webp" alt="" width="160" height="124" loading="lazy"><img class="pe pe-d" src="/conheca-b/bonecos/vitrine-pe.webp" alt="" width="160" height="124" loading="lazy"><span class="corpo"><img src="/conheca-b/bonecos/vitrine.webp" alt="" width="492" height="560" loading="lazy"><span class="olho"><i></i></span><span class="olho"><i></i></span></span></span><div><h3>O escritório ganha um site</h3><p>Dentro das regras de publicidade da OAB. Quem preenche o formulário vira contato no Rito.</p></div><figure class="recorte "><img src="fotos/site.webp" alt="Site de escritório feito com o Rito" width="1600" height="914" loading="lazy"></figure></article>
+          <article class="parte meia cor-sol" id="busca"><span class="boneco b-cadeado" aria-hidden="true"><img class="pe pe-e" src="/conheca-b/bonecos/cadeado-pe.webp" alt="" width="160" height="124" loading="lazy"><img class="pe pe-d" src="/conheca-b/bonecos/cadeado-pe.webp" alt="" width="160" height="124" loading="lazy"><span class="corpo"><img src="/conheca-b/bonecos/cadeado.webp" alt="" width="484" height="560" loading="lazy"><span class="olho"><i></i></span><span class="olho"><i></i></span></span></span><div><h3>Cada um vê o que o cargo permite</h3><p>Troque de pessoa: é a mesma busca pelo mesmo cliente.</p></div>
+            <div class="busca"><div class="segmento" role="group" aria-label="Quem está procurando"><button type="button" data-cargo="adv" aria-pressed="true">Advogada</button><button type="button" data-cargo="sec" aria-pressed="false">Secretária</button><button type="button" data-cargo="est" aria-pressed="false">Estagiário</button></div><p class="busca-campo"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Helena Prado</p><ul class="busca-itens" id="busca-itens"></ul><p class="busca-pe" id="busca-pe" aria-live="polite"></p></div></article>
+        </div>
+        <div class="sigilo-pe">
+          <p><b>Um escritório não alcança o outro.</b> A separação é feita pelo próprio banco de dados.</p>
+          <p><b>Fica o registro.</b> Entradas, alterações e exportações, para o responsável consultar.</p>
+          <p><b>LGPD.</b> Ficha completa para o cliente que pedir, e anonimização quando o caso acaba.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="secao" id="comecar">
+      <div class="dentro entrada">
+        <div class="entrada-lado"><h2>Sua mesa está posta.</h2><p class="lead">Você entra pelo WhatsApp num escritório de exemplo, com clientes, processos e prazos para mexer à vontade.</p>
+          <div class="plateia" aria-hidden="true"><span class="boneco b-martelo" aria-hidden="true"><img class="pe pe-e" src="/conheca-b/bonecos/martelo-pe.webp" alt="" width="160" height="124" loading="lazy"><img class="pe pe-d" src="/conheca-b/bonecos/martelo-pe.webp" alt="" width="160" height="124" loading="lazy"><span class="corpo"><img src="/conheca-b/bonecos/martelo.webp" alt="" width="560" height="557" loading="lazy"><span class="olho"><i></i></span><span class="olho"><i></i></span></span></span><span class="boneco b-zap" aria-hidden="true"><img class="pe pe-e" src="/conheca-b/bonecos/zap-pe.webp" alt="" width="160" height="124" loading="lazy"><img class="pe pe-d" src="/conheca-b/bonecos/zap-pe.webp" alt="" width="160" height="124" loading="lazy"><span class="corpo"><img src="/conheca-b/bonecos/zap.webp" alt="" width="560" height="510" loading="lazy"><span class="olho"><i></i></span><span class="olho"><i></i></span></span></span><span class="boneco b-balanca" aria-hidden="true"><img class="pe pe-e" src="/conheca-b/bonecos/balanca-pe.webp" alt="" width="160" height="124" loading="lazy"><img class="pe pe-d" src="/conheca-b/bonecos/balanca-pe.webp" alt="" width="160" height="124" loading="lazy"><span class="corpo"><img src="/conheca-b/bonecos/balanca.webp" alt="" width="474" height="560" loading="lazy"><span class="olho"><i></i></span><span class="olho"><i></i></span></span></span></div></div>
         <div class="cartao-teste" id="teste" tabindex="-1">
           <form id="form-teste" class="teste-passo" data-passo="dados" novalidate>
             <h2>Teste 14 dias</h2>
-            <p class="teste-intro">Deixe seu nome e WhatsApp. O acesso chega no seu WhatsApp em segundos, já com um escritório de exemplo para você mexer à vontade.</p>
+            <p class="teste-intro">Deixe seu nome e WhatsApp. O acesso chega em segundos.</p>
             <label class="campo">
               <span>Seu nome</span>
               <input name="nome" type="text" autocomplete="name" required maxlength="120">
@@ -90,113 +157,13 @@
           <div class="teste-passo" data-passo="fechado" hidden>
             <h2>Vamos conversar</h2>
             <p class="teste-intro">O teste automático está pausado agora. Já tem acesso? Entre pelo painel com seu número.</p>
-            <a class="botao botao-cheio" href="/">Entrar no painel</a>
-          </div>
+            <a class="botao botao-cheio" href="/">Entrar no painel</a></div>
         </div>
       </div>
     </section>
 
-    <!-- a peça que se usa: a mesma regra de contagem do sistema -->
-    <section class="secao" id="prazo">
-      <div class="dentro">
-        <div class="cabeca">
-          <h2 class="titulo">Saiu no Diário. Vence quando?</h2>
-          <p class="lead">Mude a data e o tamanho do prazo. A conta pula fim de semana, feriado e recesso, como o Rito faz com cada intimação que chega.</p>
-        </div>
-        <div class="mesa">
-          <form class="mesa-lado" id="conta">
-            <label class="campo"><span>Disponibilizado no DJEN em</span><input type="date" id="conta-data" value="2026-12-17" min="2025-01-01" max="2030-12-31" required></label>
-            <fieldset class="escolha">
-              <legend>Prazo em dias úteis</legend>
-              <div class="segmento">
-                <label><input type="radio" name="dias" value="5"><span>5</span></label>
-                <label><input type="radio" name="dias" value="10"><span>10</span></label>
-                <label><input type="radio" name="dias" value="15" checked><span>15</span></label>
-                <label><input type="radio" name="dias" value="30"><span>30</span></label>
-              </div>
-            </fieldset>
-            <div class="vence" aria-live="polite">
-              <p class="vence-rotulo">Vence em</p>
-              <p class="vence-dia"><span class="circulo"><b id="vence-dia">12 fev</b><svg viewBox="0 0 300 90" preserveAspectRatio="none" aria-hidden="true"><path d="M152 6C78 4 10 18 8 46c-2 30 82 40 150 38 70-2 136-14 134-42C290 16 214 4 120 10"/></svg></span></p>
-              <p class="vence-extra" id="vence-extra">sexta-feira, 12/02/2027</p>
-            </div>
-            <dl class="contas">
-              <div><dt>Publicado</dt><dd id="c-pub">18 dez</dd></div>
-              <div><dt>Dias corridos</dt><dd id="c-corridos">56</dd></div>
-              <div><dt>Parados no recesso</dt><dd id="c-parados">32</dd></div>
-            </dl>
-          </form>
-          <div class="mesa-meses">
-            <div class="meses" id="meses" tabindex="0" role="group" aria-label="Calendário da contagem"></div>
-            <p class="dia-dito" id="dia-dito" aria-live="polite">Toque num dia para ver por que ele conta ou não.</p>
-            <ul class="legenda">
-              <li><i class="q q-conta"></i>conta</li><li><i class="q q-recesso"></i>recesso</li><li><i class="q q-feriado"></i>feriado</li><li><i class="q q-vence"></i>vencimento</li>
-            </ul>
-          </div>
-        </div>
-        <p class="aviso">Conta com feriados nacionais, para mostrar a regra. No sistema entram os do seu tribunal e os do escritório.</p>
-      </div>
-    </section>
-
-    <!-- linha do tempo: um caso inventado, do primeiro contato ao honorário, com a tela de cada parte -->
-    <section class="secao secao-papel" id="caso">
-      <div class="dentro">
-        <div class="cabeca">
-          <h2 class="titulo">Um caso inteiro, sem trocar de sistema.</h2>
-          <p class="lead">Escolha um momento e veja a tela do Rito que cuida dele. O caso é inventado, as telas são de verdade.</p>
-        </div>
-        <div class="linha" id="linha" role="tablist" aria-label="Momentos do caso"></div>
-        <article class="momento" id="momento" role="tabpanel" tabindex="0">
-          <div class="momento-texto">
-            <p class="momento-quando" id="m-quando"></p>
-            <h3 id="m-titulo"></h3>
-            <p id="m-texto"></p>
-            <ul class="momento-lista" id="m-lista"></ul>
-          </div>
-          <figure class="janela"><img id="m-foto" src="fotos/radar.webp" alt="" width="1440" height="900" loading="lazy"></figure>
-        </article>
-      </div>
-    </section>
-
-    <section class="secao secao-escura" id="honorarios">
-      <div class="dentro">
-        <div class="cabeca">
-          <h2 class="titulo">Quem pagou, quem atrasou, quanto falta.</h2>
-          <p class="lead">Contratos, parcelas, horas e despesas do escritório numa régua só. Toque numa parte para ver de quem é.</p>
-        </div>
-        <div class="regua" id="regua"></div>
-        <div class="regua-lista" id="regua-lista" aria-live="polite"></div>
-        <p class="aviso">Clientes e valores inventados.</p>
-      </div>
-    </section>
-
-    <section class="secao" id="seguranca">
-      <div class="dentro sigilo">
-        <div class="sigilo-texto">
-          <h2 class="titulo">Cada um vê o que o cargo permite.</h2>
-          <p class="lead">Troque de pessoa e veja a mesma busca pelo mesmo cliente. Quem decide o que aparece é o servidor, não a tela.</p>
-          <dl class="sigilo-fatos">
-            <div><dt>Um escritório não alcança o outro</dt><dd>A separação é feita pelo próprio banco de dados.</dd></div>
-            <div><dt>Fica o registro</dt><dd>Entradas, alterações e exportações, para o responsável consultar.</dd></div>
-            <div><dt>LGPD</dt><dd>Ficha completa para entregar ao cliente que pedir, e anonimização quando o caso acaba.</dd></div>
-          </dl>
-        </div>
-        <div class="busca" id="busca">
-          <div class="segmento" role="group" aria-label="Quem está procurando">
-            <button type="button" data-cargo="adv" aria-pressed="true">Advogada</button>
-            <button type="button" data-cargo="sec" aria-pressed="false">Secretária</button>
-            <button type="button" data-cargo="est" aria-pressed="false">Estagiário</button>
-          </div>
-          <p class="busca-campo"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Helena Prado</p>
-          <ul class="busca-itens" id="busca-itens"></ul>
-          <p class="busca-pe" id="busca-pe" aria-live="polite"></p>
-        </div>
-      </div>
-    </section>
-
-    <section class="secao secao-papel" id="duvidas">
-      <div class="dentro duvidas-grade">
-        <h2 class="titulo">Dúvidas de quem vai testar.</h2>
+    <section class="secao" id="duvidas">
+      <div class="dentro duvidas-grade"><h2>Dúvidas de quem vai testar.</h2>
         <div class="duvidas">
           <details>
             <summary>A conta de prazo desta página vale para o meu processo?</summary>
@@ -227,14 +194,6 @@
             <p>O Rito liga no número do escritório pela API oficial da Meta ou por um provedor que você já usa. A gente ajuda a escolher o melhor para o seu caso.</p>
           </details>
         </div>
-      </div>
-    </section>
-
-    <section class="fim">
-      <div class="dentro fim-grade">
-        <h2>Amanhã sai outro Diário.</h2>
-        <p>Peça o acesso agora e entre num escritório de exemplo já montado, pelo seu WhatsApp.</p>
-        <a class="botao" href="#teste">Receber meu acesso</a>
       </div>
     </section>
   </main>

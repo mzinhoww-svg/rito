@@ -37,15 +37,12 @@ Para dividir o tráfego, mande metade dos anúncios ou links para `/conheca/` e 
 
 ## O que tem na página
 
-- **A pilha de segunda:** cinco papéis para resolver ou deixar para depois, arrastando ou nos botões. O boneco do assunto senta na borda.
-- **O desfile:** a turma anda sozinha, para quando alguém é escolhido e tem botão de parar.
+- **A bagunça:** cartões e bonecos com peso, que dá para pegar e jogar. "Arrumar tudo" leva cada um para o lugar; quem só olha vê a turma arrumar sozinha depois de 4 segundos. No celular, arrastar para o lado empurra e arrastar para cima rola a página.
+- **Cada tela tem um dono:** o boneco escolhido abre a tela real que ele cuida.
 - **As portas do Cadeado:** o que cada cargo abre.
+- **O crachá:** se preenche enquanto a pessoa digita no formulário.
 
-Composição inspirada no modo "vitrine" do [estilo Mongarde](https://github.com/xCONEx/estilo-mongarde) (MIT, em
-`LICENCA-estilo-mongarde.txt`): a pilha parte da peça "cartas" dele. Os bonecos são do Rito.
+A base (cores, letra, bonecos e formulário) fica em `vendas/` e é servida em `/conheca/`. Visual inspirado no estilo Mongarde (MIT, em
+`LICENCA-estilo-mongarde.txt`). Os bonecos são do Rito.
 
-## Fontes
-
-Passion One (títulos) e Source Sans 3 (texto), licença OFL, servidas daqui mesmo. O logo é a balança em `balanca.svg`.
-
-Ao mudar `estilo.css` ou `pagina.js`, suba o `?v=` no `index.html`: o Safari guarda o CSS antigo e a página aparece quebrada.
+Ao mudar qualquer CSS ou JS, suba o `?v=` nos dois `index.html` e nos `import`: o Safari guarda o antigo.

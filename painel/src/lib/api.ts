@@ -522,7 +522,10 @@ export async function api<T>(
     const mensagem =
       dados && typeof dados === 'object' && 'erro' in dados && typeof dados.erro === 'string'
         ? dados.erro
-        : `Erro inesperado (HTTP ${resposta.status}).`;
+        // a hospedagem troca o corpo dos 5xx por uma página dela: o motivo que a API mandou não chega aqui
+        : [502, 503, 504].includes(resposta.status)
+          ? 'Este serviço está fora do ar agora. Tente de novo em alguns minutos.'
+          : `Erro inesperado (HTTP ${resposta.status}).`;
     throw new ErroApi(mensagem, resposta.status, dados);
   }
 
