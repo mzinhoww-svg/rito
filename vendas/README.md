@@ -35,15 +35,17 @@ com `login.`, então a resposta sai rápida (fora do intervalo de 60 a 90 s das 
 
 | Peça | O que faz |
 |---|---|
-| Mural | Publicações inventadas correm no fundo; de tempos em tempos uma é marcada como "do escritório" |
+| Mesa do dia | Cinco tarefas inventadas para resolver; o boneco de cada assunto comenta e o medidor enche |
 | Conta de prazo (`prazo.js`) | A mesma regra de `api/src/datas.js`, só com feriados nacionais. `api/testes/vendas-prazo.test.js` confere que as duas dão o mesmo dia: mudou uma, mude a outra |
-| Linha do tempo | Um caso inventado, com a tela do Rito de cada momento |
-| Régua e busca por cargo | Honorários e permissões, com dados inventados |
+| Partes do sistema | Telas reais, cada uma com quem cuida dela, e a busca por cargo |
 
-Composição inspirada no modo "carteira" do [estilo Mongarde](https://github.com/xCONEx/estilo-mongarde) (MIT). Fontes Oswald,
-IBM Plex Sans e IBM Plex Mono (OFL), servidas daqui.
+`base.css`, `comum.js`, `teste.js` (o formulário), `fontes/`, `fotos/` e `favicon.svg` também servem a página B. Os bonecos vêm de
+`vendas-b/bonecos/`.
 
-Ao mudar `estilo.css`, `pagina.js` ou `prazo.js`, suba o `?v=` no `index.html` e no `import` de `pagina.js`: o Safari guarda o antigo.
+Visual inspirado no modo "painel" do [estilo Mongarde](https://github.com/xCONEx/estilo-mongarde) (MIT), o mesmo do Rito por dentro.
+Fonte Plus Jakarta Sans (OFL), servida daqui.
+
+Ao mudar qualquer CSS ou JS, suba o `?v=` nos dois `index.html` e nos `import`: o Safari guarda o antigo.
 
 ## Fotos
 
