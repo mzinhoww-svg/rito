@@ -30,8 +30,10 @@ test('conferência ao subir: só contagens, nunca um CPF', async () => {
     if (q.get('texto') === 'CPF') return resposta([{ texto: 'CPF 111.444.777-35' }, { texto: 'CPF nos autos' }], 40);
     return resposta(q.get('texto') === '00.000.000/0001-91' ? [{ texto: 'CNPJ 00.000.000/0001-91' }] : [{ texto: 'Intimação' }]);
   };
-  const r = await conferirTeorDjen('2026-12-01', { fetchFn });
-  assert.match(r, /TJSP 1, com CPF inteiro 0 de 1; palavra CPF 40, com CPF inteiro 1 de 2; CNPJ de teste 1, conferem 1 de 1; só números 1, conferem 0 de 1/);
+  const r = await conferirTeorDjen('2026-12-01', '2025-12-01', { fetchFn });
+  assert.match(r, /TJSP no dia \(com CPF\): 1, 0 de 1 .*palavra CPF no dia \(com CPF\): 40, 1 de 2 .*CNPJ no dia: 1, 1 de 1 .*só números no dia: 1, 0 de 1 .*CNPJ no ano: 1, 1 de 1 /);
   assert.ok(!r.includes('111.444'));
-  assert.match(await conferirTeorDjen('2026-12-01', { fetchFn: async () => { throw new Error('fora'); } }), /falhou/);
+  let n = 0;
+  const instavel = await conferirTeorDjen('2026-12-01', '2025-12-01', { fetchFn: async (url) => { if (!n++) throw new Error('fora'); return fetchFn(url); } });
+  assert.match(instavel, /TJSP no dia \(com CPF\): DJEN fora do ar.*CNPJ no ano: 1, 1 de 1/, 'o erro de uma não esconde as outras');
 });
