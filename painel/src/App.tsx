@@ -37,6 +37,7 @@ import {
   MessagesSquare,
   HeartHandshake,
 } from 'lucide-react';
+import AvisoPlataforma from './components/AvisoPlataforma';
 import { authApi, radarApi, type Notificacao, type SessaoRito } from './lib/api';
 import { atendimentoWhatsappApi } from './lib/api-atendimento';
 import { formatarDataDiaMes, hojeIso } from './lib/format';
@@ -63,6 +64,7 @@ import { ChipCronometro } from './components/ChipCronometro';
 import { PaginaCaso } from './pages/Caso';
 import { verFaturamento } from './pages/Faturamento';
 import { podeFaturar } from './lib/api-faturamento';
+import { PaginaConsulta } from './pages/Consulta';
 import { PaginaJurisprudencia } from './pages/Jurisprudencia';
 import { PaginaFinanceiro, type AcaoFin, type FiltroFin } from './pages/Financeiro';
 import { PaginaRelatorios } from './pages/Relatorios';
@@ -107,6 +109,7 @@ const MENU: ItemMenu[] = [
   { id: 'campanhas', rotulo: 'Campanhas', grupo: 'atendimento', icone: Megaphone, visivel: () => true },
 
   { id: 'processos', rotulo: 'Processos', grupo: 'juridico', icone: Briefcase, visivel: (s) => s.permissoes.juridico },
+  { id: 'consulta', rotulo: 'Consulta', grupo: 'juridico', icone: Search, visivel: (s) => s.permissoes.advogado },
   { id: 'prazos', rotulo: 'Pra fazer', grupo: 'juridico', icone: CalendarClock, visivel: (s) => s.permissoes.juridico },
   { id: 'intimacoes', rotulo: 'Intimações', grupo: 'juridico', icone: Gavel, visivel: (s) => s.permissoes.juridico },
   { id: 'pecas', rotulo: 'Peças', grupo: 'juridico', icone: FileSignature, visivel: (s) => s.permissoes.juridico },
@@ -136,7 +139,7 @@ const MENU: ItemMenu[] = [
 const MODULO_DA_TELA: Partial<Record<SecaoDestino, ModuloCargo>> = {
   radar: 'radar', whatsapp: 'whatsapp', assistente: 'whatsapp', 'atendimento-whatsapp': 'whatsapp', agenda: 'agenda',
   clientes: 'clientes', contatos: 'clientes', campanhas: 'clientes', documentos: 'documentos',
-  processos: 'processos', prazos: 'processos', intimacoes: 'intimacoes', pecas: 'pecas', peticoes: 'pecas', jurisprudencia: 'pecas',
+  processos: 'processos', consulta: 'processos', prazos: 'processos', intimacoes: 'intimacoes', pecas: 'pecas', peticoes: 'pecas', jurisprudencia: 'pecas',
   financeiro: 'financeiro', honorarios: 'financeiro', horas: 'financeiro', despesas: 'financeiro', faturamento: 'financeiro',
   relatorios: 'relatorios', jurimetria: 'relatorios', equipes: 'equipe', equipe: 'equipe', auditoria: 'equipe', cargos: 'equipe', chat: 'chat',
 };
@@ -152,7 +155,7 @@ const FILTRO_FIN: Partial<Record<string, FiltroFin>> = { horas: 'horas', despesa
 const SUBMODULOS: Partial<Record<SecaoDestino, Array<{ id: SecaoDestino; rotulo?: string; separar?: boolean }>>> = {
   processos: [
     { id: 'processos', rotulo: 'Todos os processos' },
-    { id: 'prazos' }, { id: 'intimacoes' }, { id: 'pecas', rotulo: 'Peças e petições' },
+    { id: 'consulta' }, { id: 'prazos' }, { id: 'intimacoes' }, { id: 'pecas', rotulo: 'Peças e petições' },
   ],
   clientes: [
     { id: 'clientes', rotulo: 'Visão geral' },
@@ -976,6 +979,7 @@ export function App() {
 
         {/* Conteúdo da página */}
         <main key={versaoEquipe} className="flex-1 px-4 md:px-7 pb-8 pt-2 max-w-[1440px] w-full mx-auto">
+          <AvisoPlataforma sessao={sessao} />
           {casoAberto !== null ? (
             <PaginaCaso
               sessao={sessao}
@@ -999,6 +1003,7 @@ export function App() {
               {(secao === 'pecas' || secao === 'peticoes') && <Pagina><PaginaPecas key={secao} sessao={sessao} buscaGlobal={busca} inicial={secao === 'peticoes' ? 'peticoes' : 'pecas'} /></Pagina>}
               {secao === 'intimacoes' && <Pagina><PaginaIntimacoes sessao={sessao} buscaGlobal={busca} /></Pagina>}
               {secao === 'agenda' && <PaginaAgenda sessao={sessao} buscaGlobal={busca} />}
+              {secao === 'consulta' && sessao.permissoes.advogado && <Pagina><PaginaConsulta /></Pagina>}
               {secao === 'jurisprudencia' && sessao.permissoes.juridico && <Pagina><PaginaJurisprudencia sessao={sessao} /></Pagina>}
               
               {secao === 'assistente' && <Pagina><PaginaAssistente sessao={sessao} /></Pagina>}

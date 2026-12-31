@@ -5,6 +5,7 @@
 // conteúdo de processos, movimentações nem prazos).
 // Quais processos cada advogado/estagiário vê: usuarios.acesso_processos = todos | selecionados (o dono escolhe), mais
 // os processos de que é responsável e os compartilhados com ele (migracoes/008, aplicado pelo banco).
+import { exigirLimite, infoPlataforma } from './plataforma.js';
 import crypto from 'node:crypto';
 import { banco, bancoAberto, query, linha, linhas, transacao } from './db.js';
 import { falha, texto, opcao, inteiro, verificarSetupTokenCadastro } from './http.js';
@@ -111,7 +112,7 @@ function lerCookie(req, nome) {
 }
 const cookieSessao = (valor, maxAge, req) => `${COOKIE}=${valor}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${cookieSeguro(req) ? '; Secure' : ''}`;
 
-async function criarSessao(res, usuarioId, req) {
+export async function criarSessao(res, usuarioId, req) {
   const token = crypto.randomBytes(32).toString('base64url');
   await banco().query(`INSERT INTO sessoes (id, usuario_id, expira_em, ip, agente)
     VALUES ($1, $2, LOCALTIMESTAMP(0) + make_interval(days => $3), $4, $5)`,
@@ -129,7 +130,7 @@ async function usuarioDoToken(req) {
   const { rows } = await banco().query(`
     SELECT u.id, u.conta_id, u.nome, u.email, u.papel, u.oab, u.acesso_processos, u.permissoes_extras, u.cargo_id, c.nome AS conta_nome, t.id AS token_id, t.hash, t.escopo
     FROM tokens_api t JOIN usuarios u ON u.id = t.usuario_id JOIN contas c ON c.id = u.conta_id
-    WHERE t.id = $1 AND t.revogado_em IS NULL AND (t.expira_em IS NULL OR t.expira_em > now()) AND u.ativo AND c.ativo AND t.conta_id = u.conta_id`, [Number(m[1])]);
+    WHERE t.id = $1 AND t.revogado_em IS NULL AND (t.expira_em IS NULL OR t.expira_em > now()) AND u.ativo AND c.ativo AND (c.teste_ate IS NULL OR c.teste_ate > now()) AND t.conta_id = u.conta_id`, [Number(m[1])]);
   const t = rows[0];
   if (!t) return null;
   const a = Buffer.from(sha(m[2]), 'hex'), b = Buffer.from(t.hash, 'hex');
@@ -148,7 +149,7 @@ export async function usuarioDaRequisicao(req) {
     SELECT u.id, u.conta_id, u.nome, u.email, u.papel, u.oab, u.acesso_processos, u.permissoes_extras, u.cargo_id, c.nome AS conta_nome, s.id AS sessao,
       s.expira_em < LOCALTIMESTAMP(0) + make_interval(days => $2) AS renovar
     FROM sessoes s JOIN usuarios u ON u.id = s.usuario_id JOIN contas c ON c.id = u.conta_id
-    WHERE s.id = $1 AND s.expira_em > LOCALTIMESTAMP(0) AND u.ativo AND c.ativo
+    WHERE s.id = $1 AND s.expira_em > LOCALTIMESTAMP(0) AND u.ativo AND c.ativo AND (c.teste_ate IS NULL OR c.teste_ate > now())
       AND s.criado_em > LOCALTIMESTAMP(0) - interval '90 days'`, [sha(token), DIAS_SESSAO / 2]);
   const u = rows[0];
   if (!u) return null;
@@ -167,6 +168,7 @@ const publico = (u) => ({
   cargo: u.cargo ? { id: u.cargo.id, nome: u.cargo.nome, cor: u.cargo.cor, nivel: u.cargo.nivel, permissoes: u.cargo.permissoes } : null,
 });
 
+export const publicoSessao = (u) => publico(u);
 const comPerfil = (p, extra) => ({ ...p, usuario: { ...p.usuario, telefone: extra?.telefone || null, foto: extra?.foto || null } });
 
 // foto do perfil: data URL de PNG, JPEG ou WebP, até ~290 KB de imagem. null apaga. Confere a assinatura dos bytes
@@ -188,7 +190,15 @@ function validarFoto(valor) {
 export async function rotasAuth(req, res, caminho, corpo) {
   // o painel pergunta antes de mostrar o login: instalação sem escritório abre o passo a passo da primeira conta
   if (caminho === '/api/auth/estado' && req.method === 'GET') {
-    return [200, { primeira_conta: !(await existeEscritorio()), cadastro: await cadastroLiberado() }];
+    const { configAcesso, whatsappLigado } = await import('./acesso-whatsapp.js');
+    const cfg = configAcesso();
+    const base = { primeira_conta: !(await existeEscritorio()), cadastro: await cadastroLiberado() };
+    // só com o WhatsApp ligado: entrada por número e teste grátis (src/acesso-whatsapp.js)
+    return [200, whatsappLigado(cfg) ? { ...base, whatsapp: true, teste: cfg.testeAberto, teste_dias: cfg.diasTeste } : base];
+  }
+  // teste grátis e login pelo WhatsApp (src/acesso-whatsapp.js)
+  if (caminho.startsWith('/api/auth/teste') || caminho.startsWith('/api/auth/whatsapp/') || caminho === '/api/auth/acesso') {
+    return (await import('./acesso-whatsapp.js')).rotasAcessoWhatsapp(req, res, caminho, corpo);
   }
 
   if (caminho === '/api/auth/cadastro' && req.method === 'POST') {
@@ -225,7 +235,7 @@ export async function rotasAuth(req, res, caminho, corpo) {
       falha(429, 'Muitas tentativas. Espere alguns minutos e tente de novo.');
     }
     const u = (await banco().query(`SELECT u.*, c.nome AS conta_nome FROM usuarios u JOIN contas c ON c.id = u.conta_id
-      WHERE lower(u.email) = $1 AND u.ativo AND c.ativo`, [mail])).rows[0];
+      WHERE lower(u.email) = $1 AND u.ativo AND c.ativo AND (c.teste_ate IS NULL OR c.teste_ate > now())`, [mail])).rows[0];
     const ok = await conferirSenha(senha, u?.senha_hash || await HASH_FALSO());
     if (!u || !ok) falha(401, 'E-mail ou senha incorretos.');
     limparTentativas(`login-email-ip:${mail}:${ipDe(req)}`);
@@ -247,7 +257,7 @@ export async function rotasAuth(req, res, caminho, corpo) {
 export async function rotasConta(req, caminho, corpo, u) {
   if (caminho === '/api/eu' && req.method === 'GET') {
     const extra = await linha('SELECT telefone, foto FROM usuarios WHERE id = $1', [u.id]);
-    return [200, comPerfil(publico(u), extra)];
+    return [200, { ...comPerfil(publico(u), extra), plataforma: await infoPlataforma(u.conta_id) }];
   }
 
   // Minha conta: a própria pessoa muda os dados dela. Papel e cargo não (isso é do responsável, em Equipe).
@@ -312,6 +322,7 @@ export async function rotasConta(req, caminho, corpo, u) {
     const acesso = opcao(corpo.acesso_processos, ['todos', 'selecionados'], { campo: 'acesso_processos', padrao: papel === 'estagiario' ? 'selecionados' : 'todos' });
     const oab = texto(corpo.oab, { campo: 'a OAB', max: 20 });
     if (await linha('SELECT 1 FROM usuarios WHERE lower(email) = $1', [mail])) falha(409, 'Já existe uma conta com este e-mail.');
+    await exigirLimite('usuarios');
     const provisoria = senhaProvisoria();
     const novo = await linha(`INSERT INTO usuarios (conta_id, nome, email, senha_hash, papel, oab, acesso_processos) VALUES ($1, $2, $3, $4, $5, $6, $7)
       RETURNING id, nome, email, papel, oab, acesso_processos`, [u.conta_id, nome, mail, await hashSenha(provisoria), papel, oab, acesso]);
@@ -355,6 +366,7 @@ export async function rotasConta(req, caminho, corpo, u) {
     const acesso = corpo.acesso_processos === undefined ? alvo.acesso_processos : opcao(corpo.acesso_processos, ['todos', 'selecionados'], { campo: 'acesso_processos' });
     if (corpo.ativo !== undefined && typeof corpo.ativo !== 'boolean') falha(400, 'ativo: true ou false.');
     const ativo = corpo.ativo === undefined ? alvo.ativo : corpo.ativo;
+    if (ativo && !alvo.ativo) await exigirLimite('usuarios');
     const novo = await linha(`UPDATE usuarios SET cargo_id = CASE WHEN papel <> $2 THEN NULL ELSE cargo_id END, papel = $2, acesso_processos = $3, ativo = $4 WHERE id = $1
       RETURNING id, nome, email, papel, oab, ativo, acesso_processos`, [alvo.id, papel, acesso, ativo]);
     if (!ativo) {

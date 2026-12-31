@@ -1,5 +1,6 @@
 // Rotas de processos e movimentações (monitoramento pelo DataJud).
 // Secretaria: vê número, tribunal e clientes do processo; NÃO vê movimentações, anotações nem prazos.
+import { exigirLimite } from './plataforma.js';
 import { linha, linhas, query, transacao, FUSO } from './db.js';
 import { falha, texto, inteiro, opcao, booleano, data, ErroHttp } from './http.js';
 import { ehJuridico, exigirJuridico, exigirAdvogado, exigirMembro } from './auth.js';
@@ -108,6 +109,7 @@ async function cadastrar(numero, u, extras = {}) {
   if (cnj.erro) falha(400, cnj.erro);
   const existente = await linha('SELECT id FROM processos WHERE numero_limpo = $1', [cnj.limpo]);
   if (existente) falha(409, 'Este processo já está cadastrado no escritório.', { id: existente.id });
+  await exigirLimite('processos');
   const responsavel = await exigirMembro(extras.responsavel_id ?? u.id, u.conta_id);
   // cadastrado com uma equipe escolhida no painel, o processo já nasce nela (senão sumia da lista filtrada por equipe)
   const setor = extras.equipe ? (await linha('SELECT id FROM wa_setores WHERE id = $1 AND ativo', [extras.equipe]))?.id ?? null : null;

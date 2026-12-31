@@ -198,7 +198,7 @@ export interface RespostaConsultaDjen {
 
 export interface RegistroConsulta {
   id: number;
-  tipo: 'oab' | 'parte' | 'processo';
+  tipo: 'oab' | 'parte' | 'processo' | 'datajud' | 'cpf' | 'cnpj';
   termo: string;
   periodo_de: string | null;
   periodo_ate: string | null;
@@ -207,10 +207,92 @@ export interface RegistroConsulta {
   usuario: string | null;
 }
 
+export interface FiltrosPesquisa {
+  tribunal: string;
+  classe?: string;
+  assunto?: string;
+  orgao?: string;
+  grau?: string;
+  de?: string;
+  ate?: string;
+}
+export interface RespostaPesquisa {
+  total: number;
+  /** o DataJud para de contar em 10.000 */
+  total_minimo: boolean;
+  /** marcador da página seguinte; null = acabou */
+  depois: number | null;
+  processos: Array<{
+    numero_cnj: string;
+    tribunal: string;
+    grau: string | null;
+    classe: string | null;
+    assuntos: string[];
+    orgao_julgador: string | null;
+    data_ajuizamento: string | null;
+    atualizado_em: string | null;
+    processo_id: number | null;
+  }>;
+}
+export type RespostaDocumento =
+  | {
+      ligado: false;
+      /** cliente do escritório com este documento */
+      cliente: { id: number; nome: string } | null;
+      /** publicações do DJEN em que o número aparece escrito por inteiro */
+      djen: {
+        consulta: { tipo: 'cpf' | 'cnpj'; termo: string; de: string; ate: string; completo: boolean };
+        /** nomes nessas publicações (o dono do documento ou a outra parte) */
+        nomes: string[];
+        processos: ProcessoConsultaDjen[];
+      };
+    }
+  | {
+      ligado: true;
+      termo: string;
+      total: number;
+      restantes: number;
+      limite: number;
+      processos: Array<{
+        numero_cnj: string;
+        tribunal: string | null;
+        classe: string | null;
+        assunto: string | null;
+        data_ajuizamento: string | null;
+        possivel_homonimo: boolean;
+        partes: Array<{ nome: string; polo: string | null }>;
+        processo_id: number | null;
+      }>;
+    };
+
+export type RespostaDataJud =
+  | { encontrado: false }
+  | {
+      encontrado: true;
+      numero_cnj: string;
+      tribunal: string;
+      processo_id: number | null;
+      classe: string | null;
+      orgao_julgador: string | null;
+      data_ajuizamento: string | null;
+      atualizado_em: string | null;
+      assuntos: string[];
+      movimentos: Array<{ data_hora: string; nome: string; orgao: string | null }>;
+    };
+
 export const consultasApi = {
   /** advogado. `de`/`ate` em AAAA-MM-DD (até 366 dias; padrão: últimos 90). Ignorados na consulta por processo. */
   djen: (por: ConsultaDjenPor, periodo: { de?: string; ate?: string } = {}) =>
     api<RespostaConsultaDjen>(`/api/consultas/djen${montarQuery({ ...por, de: periodo.de, ate: periodo.ate })}`),
+  /** advogado. Capa e últimos andamentos no DataJud, sem cadastrar o processo */
+  datajud: (processo: string) => api<RespostaDataJud>(`/api/consultas/datajud${montarQuery({ processo })}`),
+  /** advogado. Pesquisa num tribunal pelos campos públicos do DataJud */
+  pesquisar: (f: FiltrosPesquisa, depois?: number) =>
+    api<RespostaPesquisa>(`/api/consultas/datajud/pesquisa${montarQuery({ ...f, depois: depois ? String(depois) : undefined })}`),
+  tribunais: () => api<{ tribunais: Array<{ indice: string; segmento: string }> }>('/api/tribunais'),
+  /** advogado. Processos de um CPF/CNPJ: número escrito nas publicações do DJEN ou, se ligada, a API paga */
+  documento: (documento: string, periodo: { de?: string; ate?: string } = {}) =>
+    api<RespostaDocumento>('/api/consultas/documento', { method: 'POST', body: { documento, ...periodo } }),
   /** registro das consultas; o responsável vê as de todos com `todos = true` */
   registro: (todos = false) =>
     api<{ consultas: RegistroConsulta[] }>(`/api/consultas${todos ? '?de=todos' : ''}`),

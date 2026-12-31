@@ -71,7 +71,8 @@ const B = sessao(); // outro escritório
 const ctx = {};
 const MES_ATUAL = new Date().toISOString().slice(0, 7);
 const DE_ATUAL = `${MES_ATUAL}-01`;
-const ATE_ATUAL = `${MES_ATUAL}-28`;
+// último dia do mês: com dia 28 fixo, os testes falhavam nos dias 29, 30 e 31 (o processo entra no caso hoje)
+const ATE_ATUAL = new Date(Date.UTC(Number(MES_ATUAL.slice(0, 4)), Number(MES_ATUAL.slice(5)), 0)).toISOString().slice(0, 10);
 
 const lancar = async (s, corpo) => {
   const r = await s('POST', '/api/apontamentos', { descricao: 'Atividade', ...corpo });

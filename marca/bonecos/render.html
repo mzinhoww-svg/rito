@@ -1,0 +1,168 @@
+<!doctype html><html><body style="margin:0;background:#333">
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const W = 1000;
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1); renderer.setSize(W, W); renderer.setClearColor(0, 0);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+const SHELLS = 64;
+const pmrem = new THREE.PMREMGenerator(renderer); const ENV = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+const furVS = `
+uniform float uH, uLen, uSeed;
+varying vec3 vBase; varying vec3 vN; varying float vH; varying vec3 vWP;
+float hash(vec3 p){ p=fract(p*0.3183099+.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+float vn(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f);
+ return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+            mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z); }
+void main(){
+  vBase = position + uSeed;
+  vec3 n = normalize(normal);
+  vec3 wn = normalize(mat3(modelMatrix)*n);
+  float h = uH;
+  vec3 comb = vec3(vn(position*3.0+uSeed)-0.5, vn(position*3.0+9.0+uSeed)-0.5, vn(position*3.0+21.0+uSeed)-0.5);
+  vec3 p = position + n*h*uLen;
+  vec4 wp = modelMatrix*vec4(p,1.0);
+  wp.xyz += (vec3(0.0,-1.0,0.0)*0.45 + comb*0.9) * h*h*uLen;
+  vWP = wp.xyz; vN = wn; vH = h;
+  gl_Position = projectionMatrix*viewMatrix*wp;
+}`;
+const furFS = `
+uniform float uH, uF; uniform vec3 uColor, uTip;
+varying vec3 vBase; varying vec3 vN; varying float vH; varying vec3 vWP;
+float hash(vec3 p){ p=fract(p*0.3183099+.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+float vn(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f);
+ return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+            mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z); }
+void main(){
+  float h = vH;
+  float s = vn(vBase*uF)*0.55 + vn(vBase*uF*2.7+5.0)*0.45;
+  if (h > 0.0 && s < mix(0.28, 0.9, pow(h,0.7))) discard;
+  vec3 N = normalize(vN);
+  vec3 L1 = normalize(vec3(-0.5,0.9,0.8)); vec3 L2 = normalize(vec3(0.8,0.2,0.5)); vec3 L3 = normalize(vec3(0.0,0.5,-1.0));
+  float d1 = max(dot(N,L1)*0.6+0.4,0.0); float d2 = max(dot(N,L2)*0.5+0.5,0.0); float rim = pow(1.0-max(dot(N,vec3(0,0,1)),0.0),2.0);
+  float ao = mix(0.22, 1.0, pow(h,0.8));
+  vec3 base = mix(uColor, uTip, h*h);
+  vec3 c = base*(0.30 + 0.85*d1 + 0.25*d2)*ao + vec3(1.0,0.97,0.9)*rim*0.35*h + uTip*0.12*h;
+  float var = vn(vBase*uF*0.35+3.0);
+  c *= mix(0.85,1.1,var);
+  gl_FragColor = vec4(c,1.0);
+  #include <colorspace_fragment>
+}`;
+const col = (h) => new THREE.Color(h);
+function fur(geo, color, opts = {}) {
+  const g = mergeVertices(geo.index ? geo : geo, 1e-4); g.computeVertexNormals();
+  const grp = new THREE.Group();
+  const c = col(color), tip = opts.tip ? col(opts.tip) : c.clone().offsetHSL(0, -0.05, 0.12);
+  for (let i = 0; i <= SHELLS; i++) {
+    const m = new THREE.ShaderMaterial({ vertexShader: furVS, fragmentShader: furFS,
+      uniforms: { uH: { value: i / SHELLS }, uLen: { value: opts.len ?? 0.16 }, uF: { value: opts.F ?? 58 }, uSeed: { value: opts.seed ?? 0 }, uColor: { value: c }, uTip: { value: tip } } });
+    const mesh = new THREE.Mesh(g, m); mesh.renderOrder = i; grp.add(mesh);
+  }
+  return grp;
+}
+function metal(geo, color, rough = 0.25) {
+  return new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, metalness: 0.85, roughness: rough }));
+}
+function plain(geo, color, rough = 0.6) {
+  return new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, metalness: 0, roughness: rough }));
+}
+function rbox(w, h, d, r) { return new RoundedBoxGeometry(w, h, d, 8, r); }
+function sphere(r, sx = 1, sy = 1, sz = 1) { const g = new THREE.SphereGeometry(r, 96, 64); g.scale(sx, sy, sz); return g; }
+
+const MASCOTES = {
+  prazo() { // calendário de mesa: corpo amarelo, faixa vermelha no topo, argolas de metal
+    const g = new THREE.Group();
+    const b = fur(rbox(1.7, 1.45, 1.15, 0.32), '#f2b632', { seed: 1 }); b.position.y = -0.15; g.add(b);
+    const t = fur(rbox(1.78, 0.5, 1.2, 0.22), '#e0453a', { seed: 2, len: 0.13 }); t.position.y = 0.72; g.add(t);
+    for (const x of [-0.42, 0.42]) { const r = metal(new THREE.TorusGeometry(0.17, 0.045, 24, 64), '#c9ccd3'); r.position.set(x, 1.05, 0.05); g.add(r); }
+    return { g, olhos: [new THREE.Vector3(-0.33, -0.02, 0.75), new THREE.Vector3(0.33, -0.02, 0.75)], cor: '#f2b632', pe: '#d99a1f' };
+  },
+  pasta() { // pasta de processo: azul, aba no alto e folhas aparecendo
+    const g = new THREE.Group();
+    for (const [i, y] of [[0, 0.62], [1, 0.58]]) { const f = plain(rbox(1.5, 0.6, 0.06, 0.02), i ? '#ffffff' : '#f3efe4'); f.position.set(0.05 + i * 0.12, y + 0.18, -0.02 + i * 0.05); f.rotation.z = i ? 0.06 : -0.04; g.add(f); }
+    const tab = fur(rbox(0.75, 0.42, 0.55, 0.16), '#2f6fe4', { seed: 4, len: 0.12 }); tab.position.set(-0.55, 0.72, -0.18); g.add(tab);
+    const b = fur(rbox(2.0, 1.55, 0.7, 0.3), '#3b7cf2', { seed: 3 }); b.position.y = -0.05; g.add(b);
+    return { g, olhos: [new THREE.Vector3(-0.36, 0.02, 0.52), new THREE.Vector3(0.36, 0.02, 0.52)], cor: '#3b7cf2', pe: '#2a5fc4' };
+  },
+  balanca() { // balança: bolota lilás com a haste dourada e dois pratinhos
+    const g = new THREE.Group();
+    const b = fur(sphere(0.92, 1, 0.95, 0.88), '#9a63f0', { seed: 5 }); b.position.y = -0.2; g.add(b);
+    const gold = '#f2c45a';
+    const poste = metal(new THREE.CylinderGeometry(0.05, 0.07, 0.75, 24), gold); poste.position.y = 0.95; g.add(poste);
+    const topo = metal(sphere(0.09), gold); topo.position.y = 1.36; g.add(topo);
+    const barra = metal(new THREE.CylinderGeometry(0.035, 0.035, 1.9, 16), gold); barra.rotation.z = Math.PI / 2; barra.position.y = 1.28; g.add(barra);
+    for (const x of [-0.92, 0.92]) {
+      for (const dx of [-0.16, 0.16]) { const c = metal(new THREE.CylinderGeometry(0.008, 0.008, 0.62, 8), gold); c.position.set(x + dx / 2, 0.97, 0); c.rotation.z = dx > 0 ? -0.25 : 0.25; g.add(c); }
+      const prato = metal(new THREE.SphereGeometry(0.24, 48, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), gold); prato.position.set(x, 0.72, 0); g.add(prato);
+    }
+    return { g, olhos: [new THREE.Vector3(-0.3, -0.05, 0.8), new THREE.Vector3(0.3, -0.05, 0.8)], cor: '#9a63f0', pe: '#7a45d0' };
+  },
+  zap() { // balão de conversa verde com o rabinho
+    const g = new THREE.Group();
+    const b = fur(rbox(1.9, 1.45, 1.0, 0.5), '#2fc46a', { seed: 6 }); b.position.y = 0.05; g.add(b);
+    const tail = new THREE.ConeGeometry(0.28, 0.6, 48, 8); const tm = fur(tail, '#2fc46a', { seed: 7, len: 0.11 }); tm.position.set(-0.6, -0.78, 0.1); tm.rotation.z = Math.PI + 0.55; g.add(tm);
+    for (const x of [-0.45, 0, 0.45]) { const d = plain(sphere(0.07), '#ffffff', 0.3); d.position.set(x, 0.55, 0.62); }
+    return { g, olhos: [new THREE.Vector3(-0.34, 0.05, 0.6), new THREE.Vector3(0.34, 0.05, 0.6)], cor: '#2fc46a', pe: '#20a055' };
+  },
+  vitrine() { // o site do escritório: casinha com telhado e frontão
+    const g = new THREE.Group();
+    const b = fur(rbox(1.65, 1.35, 1.1, 0.3), '#ff7d6b', { seed: 8 }); b.position.y = -0.2; g.add(b);
+    const roofGeo = new THREE.CylinderGeometry(1, 1, 1.2, 3, 6); roofGeo.rotateX(-Math.PI / 2);
+    const r = fur(roofGeo, '#c9433f', { seed: 9, len: 0.12 }); r.scale.set(1.12, 0.62, 1); r.position.y = 0.72; g.add(r);
+    const porta = plain(rbox(0.34, 0.5, 0.1, 0.06), '#6b2a22'); porta.position.set(0, -0.68, 0.6); g.add(porta);
+    return { g, olhos: [new THREE.Vector3(-0.32, -0.1, 0.72), new THREE.Vector3(0.32, -0.1, 0.72)], cor: '#ff7d6b', pe: '#e05e4c' };
+  },
+  martelo() { // o martelo do Rito: cabeça de pelúcia terracota, cabo de madeira para trás
+    const g = new THREE.Group();
+    const cab = new THREE.CapsuleGeometry(0.72, 1.0, 16, 48); cab.rotateZ(Math.PI / 2);
+    const b = fur(cab, '#e46f55', { seed: 12 }); b.position.y = -0.05; g.add(b);
+    for (const x of [-0.62, 0.62]) { const a = metal(new THREE.TorusGeometry(0.74, 0.05, 20, 72), '#e9c46a'); a.rotation.y = Math.PI / 2; a.position.set(x, -0.05, 0); g.add(a); }
+    const cabo = plain(new THREE.CylinderGeometry(0.09, 0.11, 1.5, 32), '#8a5a3b', 0.45); cabo.position.set(0.55, 1.05, -0.45); cabo.rotation.z = -0.55; cabo.rotation.x = -0.25; g.add(cabo);
+    const ponta = plain(new THREE.SphereGeometry(0.13, 32, 16), '#6f452c', 0.45); ponta.position.set(0.95, 1.66, -0.62); g.add(ponta);
+    return { g, olhos: [new THREE.Vector3(-0.3, 0.0, 0.8), new THREE.Vector3(0.3, 0.0, 0.8)], cor: '#e46f55', pe: '#c4553f' };
+  },
+  cadeado() { // cadeado azul-petróleo com a alça de metal
+    const g = new THREE.Group();
+    const alca = metal(new THREE.TorusGeometry(0.5, 0.11, 24, 64, Math.PI), '#d4d8e0', 0.2); alca.position.y = 0.55; g.add(alca);
+    for (const x of [-0.5, 0.5]) { const p = metal(new THREE.CylinderGeometry(0.11, 0.11, 0.4, 24), '#d4d8e0', 0.2); p.position.set(x, 0.45, 0); g.add(p); }
+    const b = fur(rbox(1.7, 1.35, 1.0, 0.32), '#1fa7a8', { seed: 13 }); b.position.y = -0.3; g.add(b);
+    return { g, olhos: [new THREE.Vector3(-0.32, -0.25, 0.68), new THREE.Vector3(0.32, -0.25, 0.68)], cor: '#1fa7a8', pe: '#16898a' };
+  },
+};
+
+function cena(obj) {
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x554433, 1.4));
+  const k = new THREE.DirectionalLight(0xffffff, 2.2); k.position.set(-2, 3, 3); scene.add(k);
+  const r = new THREE.DirectionalLight(0xffe8c8, 1.2); r.position.set(3, 1, -2); scene.add(r);
+  scene.environment = ENV; scene.add(obj);
+  return scene;
+}
+const cam = new THREE.PerspectiveCamera(24, 1, 0.1, 100);
+cam.position.set(0, 0.25, 8.2); cam.lookAt(0, 0.15, 0);
+
+window.renderMascote = (nome, yaw = 0) => {
+  const m = MASCOTES[nome]();
+  m.g.rotation.y = yaw;
+  const scene = cena(m.g);
+  renderer.render(scene, cam);
+  const corpo = renderer.domElement.toDataURL('image/png');
+  m.g.updateMatrixWorld(true);
+  const olhos = m.olhos.map((p) => { const v = p.clone().applyMatrix4(m.g.matrixWorld).project(cam); return [(v.x + 1) / 2, (1 - v.y) / 2]; });
+  // pé
+  const pe = fur(sphere(0.34, 1.1, 0.8, 1.1), m.pe, { seed: 11, len: 0.11 });
+  const s2 = cena(pe);
+  const camP = new THREE.PerspectiveCamera(24, 1, 0.1, 100); camP.position.set(0, 0.35, 4); camP.lookAt(0, 0, 0);
+  renderer.render(s2, camP);
+  const peUrl = renderer.domElement.toDataURL('image/png');
+  return { corpo, pe: peUrl, olhos };
+};
+window.pronto = true;
+</script></body></html>

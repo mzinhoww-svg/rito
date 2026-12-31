@@ -247,6 +247,8 @@ button.k-kpi:hover { transform: translateY(-2px); box-shadow: 0 14px 30px -20px 
 }
 .k-textarea { height: auto; min-height: 96px; padding: 12px 14px; resize: vertical; }
 .k-input:focus, .k-textarea:focus, .k-campo select:focus { border-color: color-mix(in srgb, var(--sl-tinta) 25%, transparent); background: var(--sl-interno); }
+/* no iPhone, campo com letra menor que 16px dá zoom ao tocar e corta a lateral da tela */
+@media (pointer: coarse) { .k-input, .k-textarea, .k-campo select { font-size: 16px; } }
 .k-form { display: grid; gap: 14px; }
 .k-form-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (max-width: 640px) { .k-form-2 { grid-template-columns: 1fr; } }
@@ -818,6 +820,18 @@ html.tema-escuro .k-cartao { box-shadow: none; }
 .k-auth-resumo dd { font-size: 14px; color: var(--sl-tinta); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .k-auth-resumo button { font-size: 12.5px; color: var(--sl-suave); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .k-auth-resumo button:hover { color: var(--sl-tinta); }
+.k-auth-abas { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: var(--sl-grupo); }
+.k-auth-abas button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 38px; border-radius: 11px; font-size: 13.5px; color: var(--sl-suave); cursor: pointer; transition: background 160ms ease, color 160ms ease; }
+.k-auth-abas button[aria-selected='true'] { background: var(--sl-interno); color: var(--sl-tinta); box-shadow: 0 1px 2px rgba(0,0,0,.08); cursor: default; }
+.k-auth-wa-passos { display: grid; gap: 10px; }
+.k-auth-wa-passos li { display: flex; gap: 12px; align-items: flex-start; }
+.k-auth-wa-passos li > span { width: 26px; height: 26px; border-radius: 999px; display: grid; place-items: center; flex: none; font-size: 12.5px; font-weight: 600; background: var(--sl-grupo); color: var(--sl-tinta); font-variant-numeric: tabular-nums; }
+.k-auth-wa-passos li[data-feito] > span { background: var(--sl-ok); color: #fff; }
+.k-auth-wa-passos b { display: block; font-size: 14px; font-weight: 500; color: var(--sl-tinta); }
+.k-auth-wa-passos small { font-size: 12.5px; color: var(--sl-suave); line-height: 1.45; }
+.k-auth-wa.k-botao { width: 100%; background: #1f7a4d; color: #fff; gap: 8px; text-decoration: none; }
+.k-auth-wa.k-botao:hover { background: #196a42; }
+.k-auth-otp { font-size: 22px; letter-spacing: .28em; text-align: center; font-variant-numeric: tabular-nums; height: 54px; }
 @media (max-width: 900px) {
   .k-auth-palco { grid-template-columns: 1fr; gap: 28px; padding: 28px 20px; align-content: start; }
   .k-auth-texto { gap: 20px; }

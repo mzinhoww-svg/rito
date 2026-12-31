@@ -242,7 +242,7 @@ export function PaginaConfiguracoes({
     { titulo: 'Escritório', itens: [
       ...(podeGerirCobranca(sessao) ? [{ id: 'cobranca' as Aba, rotulo: 'Cobrança e valor-hora', icone: <Wallet className="w-4 h-4" />, ajuda: 'Categorias profissionais, tabelas de honorários e arredondamento das horas.' }] : []),
       { id: 'radar' as Aba, rotulo: 'Radar e urgência', icone: <Gauge className="w-4 h-4" />, ajuda: 'Quando cada coisa vira média, alta ou crítica no Radar.' },
-      ...(sessao.permissoes.juridico ? [{ id: 'djen' as Aba, rotulo: 'Intimações (DJEN)', icone: <Gavel className="w-4 h-4" />, ajuda: 'OABs e nomes monitorados no Diário de Justiça, e consulta avulsa.' }] : []),
+      ...(sessao.permissoes.juridico ? [{ id: 'djen' as Aba, rotulo: 'Intimações (DJEN)', icone: <Gavel className="w-4 h-4" />, ajuda: 'OABs e nomes monitorados no Diário de Justiça.' }] : []),
       ...(sessao.permissoes.juridico ? [{ id: 'pje' as Aba, rotulo: 'Tribunais (PJe)', icone: <Landmark className="w-4 h-4" />, ajuda: 'Acesso aos tribunais para intimações e protocolo.' }] : []),
     ] },
     { titulo: 'Canais', itens: [

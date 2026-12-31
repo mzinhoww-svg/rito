@@ -12,7 +12,6 @@ import {
   Lock,
   RefreshCw,
   Repeat,
-  Search,
   Trash2,
   UserSearch,
   X,
@@ -29,7 +28,6 @@ import {
   type SessaoRito,
 } from '../lib/api';
 import {
-  consultasApi,
   intimacoesApi,
   oabsApi,
   termosApi,
@@ -37,10 +35,9 @@ import {
   type DetalheIntimacao,
   type IntimacaoResumo,
   type OabMonitorada,
-  type RespostaConsultaDjen,
   type TermoMonitorado,
 } from '../lib/api-intimacoes';
-import { formatarDataCurta, hojeIso, somarDiasIso } from '../lib/format';
+import { formatarDataCurta } from '../lib/format';
 
 import { Botao, Busca, Paginado, Topo } from '../ui/kit';
 // ---------------------------------------------------------------- estilos (mesmos das outras páginas)
@@ -1031,149 +1028,6 @@ function AbaOabs({
   );
 }
 
-// ---------------------------------------------------------------- aba: consulta avulsa no DJEN (advogado)
-function AbaConsulta({ buscaGlobal, setErro }: { buscaGlobal: string; setErro: Avisar }) {
-  const [tipo, setTipo] = useState<'oab' | 'parte' | 'processo'>('oab');
-  const [termo, setTermo] = useState('');
-  const [de, setDe] = useState(somarDiasIso(hojeIso(), -90));
-  const [ate, setAte] = useState(hojeIso());
-  const [consultando, setConsultando] = useState(false);
-  const [resultado, setResultado] = useState<RespostaConsultaDjen | null>(null);
-
-  async function consultar(e: FormEvent) {
-    e.preventDefault();
-    if (!termo.trim()) return;
-    setConsultando(true);
-    setErro(null);
-    try {
-      const por =
-        tipo === 'oab' ? { oab: termo.trim() } : tipo === 'parte' ? { parte: termo.trim() } : { processo: termo.trim() };
-      setResultado(await consultasApi.djen(por, tipo === 'processo' ? {} : { de, ate }));
-    } catch (err) {
-      setErro(mensagemDe(err, 'Erro ao consultar o DJEN.'));
-    } finally {
-      setConsultando(false);
-    }
-  }
-
-  const q = normalizar(buscaGlobal.trim());
-  const processos = resultado
-    ? q
-      ? resultado.processos.filter((p) => normalizar(`${p.numero_cnj} ${p.tribunal || ''} ${p.ultimo_tipo || ''}`).includes(q))
-      : resultado.processos
-    : [];
-
-  return (
-    <div className="space-y-5">
-      <section className="card-superficie rounded-[26px] p-5">
-        <form onSubmit={consultar} className="flex flex-wrap items-end gap-3">
-          <div className="min-w-[150px]">
-            <label className={rotuloCls}>Consultar por</label>
-            <select value={tipo} onChange={(e) => setTipo(e.target.value as 'oab' | 'parte' | 'processo')} className={campoCls}>
-              <option value="oab">OAB</option>
-              <option value="parte">Nome da parte</option>
-              <option value="processo">Número do processo</option>
-            </select>
-          </div>
-          <div className="flex-1 min-w-[220px]">
-            <label className={rotuloCls}>{tipo === 'oab' ? 'OAB' : tipo === 'parte' ? 'Nome completo' : 'Número CNJ'}</label>
-            <input
-              value={termo}
-              onChange={(e) => setTermo(e.target.value)}
-              placeholder={tipo === 'oab' ? '123456/SP' : tipo === 'parte' ? 'Nome e sobrenome' : '0000000-00.0000.0.00.0000'}
-              className={campoCls}
-            />
-          </div>
-          {tipo !== 'processo' && (
-            <>
-              <div className="min-w-[140px]">
-                <label className={rotuloCls}>De</label>
-                <input type="date" value={de} onChange={(e) => setDe(e.target.value)} className={campoCls} />
-              </div>
-              <div className="min-w-[140px]">
-                <label className={rotuloCls}>Até</label>
-                <input type="date" value={ate} onChange={(e) => setAte(e.target.value)} className={campoCls} />
-              </div>
-            </>
-          )}
-          <button type="submit" disabled={consultando || !termo.trim()} className={botaoPrimario}>
-            {consultando ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
-            Consultar
-          </button>
-          <p className="text-[11px] text-neutral-500 basis-full">
-            Consulta direta na API pública do DJEN (CNJ), período de até 366 dias. Fica registrada (quem, o quê, quando). Pode
-            demorar: o DJEN limita as consultas.
-          </p>
-        </form>
-      </section>
-
-      {resultado && (
-        <section className="card-superficie rounded-[26px] p-6 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-[#1c2026]">
-              {resultado.processos.length} processo(s) · {resultado.consulta.termo}
-              {resultado.consulta.de
-                ? ` · ${formatarDataCurta(resultado.consulta.de)} a ${formatarDataCurta(resultado.consulta.ate)}`
-                : ''}
-            </h2>
-            <span className="text-[11px] text-neutral-500">Fonte: {resultado.consulta.fonte}</span>
-          </div>
-          {!resultado.consulta.completo && (
-            <div className="rounded-2xl bg-[#f3f1ec] text-neutral-600 px-3.5 py-2.5 text-xs">
-              Muitas publicações: o resultado pode estar incompleto. Reduza o período.
-            </div>
-          )}
-          {resultado.aviso && (
-            <div className="rounded-2xl bg-[#f3f1ec] text-neutral-600 px-3.5 py-2.5 text-xs">{resultado.aviso}</div>
-          )}
-          {processos.length === 0 ? (
-            <Vazio icone={<Search className="w-8 h-8" />} titulo="Nenhuma publicação encontrada" texto="Tente outro período ou termo." />
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-sm">
-                <thead>
-                  <tr className="border-b border-black/[0.06] text-[11px] uppercase tracking-wider text-neutral-400">
-                    <th className="py-2.5 pr-3">Processo</th>
-                    <th className="py-2.5 px-3">Tribunal</th>
-                    <th className="py-2.5 px-3">Publicações</th>
-                    <th className="py-2.5 px-3">Período</th>
-                    <th className="py-2.5 px-3">Último ato</th>
-                    {resultado.consulta.tipo === 'parte' && <th className="py-2.5 px-3">Polo</th>}
-                    <th className="py-2.5 pl-3">No escritório</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-black/[0.05]">
-                  {processos.map((p) => (
-                    <tr key={p.numero_cnj} className="hover:bg-[#faf9f7] transition">
-                      <td className="py-3 pr-3 font-medium text-[#1c2026] whitespace-nowrap">{p.numero_cnj}</td>
-                      <td className="py-3 px-3 text-xs text-neutral-600">{p.tribunal || '—'}</td>
-                      <td className="py-3 px-3 text-xs tabular-nums">{p.publicacoes}</td>
-                      <td className="py-3 px-3 text-xs text-neutral-600 whitespace-nowrap">
-                        {formatarDataCurta(p.primeira_publicacao)} – {formatarDataCurta(p.ultima_publicacao)}
-                      </td>
-                      <td className="py-3 px-3 text-xs text-neutral-600">{p.ultimo_tipo || '—'}</td>
-                      {resultado.consulta.tipo === 'parte' && (
-                        <td className="py-3 px-3 text-xs text-neutral-600">{p.polo || '—'}</td>
-                      )}
-                      <td className="py-3 pl-3">
-                        {p.processo_id ? (
-                          <span className={`${selo} bg-[#dff2ea] text-[#174f3d]`}>Cadastrado</span>
-                        ) : (
-                          <span className={`${selo} bg-[#f3f1ec] text-neutral-600`}>Não</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-      )}
-    </div>
-  );
-}
-
 // ---------------------------------------------------------------- aba: nomes de cliente monitorados
 function AbaTermos({
   podeAdvogar,
@@ -1453,9 +1307,9 @@ function AbaTermos({
   );
 }
 
-/** OABs monitoradas, nomes monitorados e consulta avulsa no DJEN: ficam nas Configurações. */
+/** OABs e nomes monitorados no DJEN: ficam nas Configurações (a consulta avulsa é a tela Consulta). */
 export function ConfigIntimacoes({ sessao }: { sessao: SessaoRito }) {
-  const [aba, setAba] = useState<'oabs' | 'termos' | 'consulta'>('oabs');
+  const [aba, setAba] = useState<'oabs' | 'termos'>('oabs');
   const [aviso, setAviso] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const podeAdvogar = sessao.permissoes.advogado;
@@ -1464,13 +1318,11 @@ export function ConfigIntimacoes({ sessao }: { sessao: SessaoRito }) {
       <nav className="k-abas" aria-label="Intimações">
         <button type="button" data-ativo={aba === 'oabs'} onClick={() => setAba('oabs')}>OABs monitoradas</button>
         <button type="button" data-ativo={aba === 'termos'} onClick={() => setAba('termos')}>Nomes monitorados</button>
-        {podeAdvogar && <button type="button" data-ativo={aba === 'consulta'} onClick={() => setAba('consulta')}>Consulta no DJEN</button>}
       </nav>
       {aviso && <div className="k-aviso" data-tom="ok">{aviso}</div>}
       {erro && <div className="k-aviso" data-tom="urgente">{erro}</div>}
       {aba === 'oabs' && <AbaOabs sessao={sessao} buscaGlobal="" setAviso={setAviso} setErro={setErro} />}
       {aba === 'termos' && <AbaTermos podeAdvogar={podeAdvogar} buscaGlobal="" setAviso={setAviso} setErro={setErro} />}
-      {aba === 'consulta' && podeAdvogar && <AbaConsulta buscaGlobal="" setErro={setErro} />}
     </div>
   );
 }

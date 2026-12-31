@@ -79,7 +79,8 @@ async function pagina(params, numero, fetchFn) {
   return json;
 }
 
-// Consulta comunicações. filtro: { numeroOab, ufOab } ou { numeroProcesso }, mais { inicio, fim } (AAAA-MM-DD).
+// Consulta comunicações. filtro: { numeroOab, ufOab }, { numeroProcesso }, { nomeParte } ou { texto }, mais { inicio, fim }
+// (AAAA-MM-DD). maxPaginas: teto próprio, sem dividir o período (para quem espera na tela).
 // Devolve { itens, completo, ate }: ate = último dia percorrido sem buraco desde o início (com período; null se nem o
 // primeiro trecho foi). Um dia só acima do teto conta como percorrido (não há como pedir mais dele). Com completo=false,
 // quem chama avança o cursor só até ate: a próxima consulta recomeça no pedaço que faltou, não no período inteiro.
@@ -97,6 +98,11 @@ export async function consultarComunicacoes(filtro, { fetchFn = fetch } = {}, pr
     params.nomeParte = String(filtro.nomeParte).trim().slice(0, 150);
     if (params.nomeParte.length < 5) throw new ErroDjen('Nome da parte muito curto.', { temporario: false });
     if (!filtro.inicio) throw new ErroDjen('Busca por nome precisa de período.', { temporario: false });
+  } else if (filtro.texto) {
+    // palavras no teor da publicação (filtro "texto" da API). Também exige período
+    params.texto = String(filtro.texto).trim().slice(0, 150);
+    if (params.texto.length < 5) throw new ErroDjen('Texto muito curto.', { temporario: false });
+    if (!filtro.inicio) throw new ErroDjen('Busca no teor precisa de período.', { temporario: false });
   } else {
     throw new ErroDjen('Informe a OAB, o número do processo ou o nome da parte.', { temporario: false });
   }
@@ -104,9 +110,10 @@ export async function consultarComunicacoes(filtro, { fetchFn = fetch } = {}, pr
   if (filtro.fim) params.dataDisponibilizacaoFim = filtro.fim;
 
   const itens = [];
-  const { maxPaginas, porPagina } = cfg();
+  const { porPagina } = cfg();
+  const maxPaginas = filtro.maxPaginas || cfg().maxPaginas;
   // período que dá para dividir: se passar do teto de páginas, parte ao meio e busca cada metade (sem perder nada)
-  const divisivel = filtro.inicio && filtro.fim && filtro.inicio < filtro.fim && profundidade < 10;
+  const divisivel = !filtro.maxPaginas && filtro.inicio && filtro.fim && filtro.inicio < filtro.fim && profundidade < 10;
   for (let n = 1; n <= maxPaginas; n++) {
     const json = await naVez(() => pagina(params, n, fetchFn));
     itens.push(...(json.items || []));
@@ -130,6 +137,33 @@ export async function consultarComunicacoes(filtro, { fetchFn = fetch } = {}, pr
   // Sem período (ou janela que não dá mais para dividir): nada percorrido com certeza
   const umDia = !!filtro.inicio && filtro.inicio === filtro.fim;
   return { itens, completo: false, ate: umDia ? filtro.fim : null };
+}
+
+// Ao subir o servidor: o filtro "texto" responde e é respeitado? Uma página de cada: amostra do TJSP num dia (a API não
+// lista tudo sem filtro), a palavra "CPF" no mesmo dia, o CNPJ do Banco do Brasil nas duas grafias (empresa, nunca uma
+// pessoa) e o mesmo CNPJ em um ano, que é o tamanho da busca da tela. Só contagens e tempo vão para o log; o erro de uma
+// não esconde as outras.
+export async function conferirTeorDjen(dia, inicioAno, { fetchFn = fetch } = {}) {
+  const inteiro = /(?<!\d)\d{3}\.\d{3}\.\d{3}-\d{2}(?!\d)/;
+  const provas = [
+    ['TJSP no dia (com CPF)', dia, { siglaTribunal: 'TJSP' }, inteiro],
+    ['palavra CPF no dia (com CPF)', dia, { texto: 'CPF' }, inteiro],
+    ['CNPJ no dia', dia, { texto: '00.000.000/0001-91' }, /00\.000\.000\/0001-91/],
+    ['CNPJ só números no dia', dia, { texto: '00000000000191' }, /00000000000191/],
+    ['CNPJ no ano', inicioAno, { texto: '00.000.000/0001-91' }, /00\.000\.000\/0001-91/],
+  ];
+  const partes = [];
+  for (const [nome, inicio, filtro, re] of provas) {
+    try {
+      partes.push(await naVez(async () => {
+        const t0 = Date.now();
+        const r = await pagina({ dataDisponibilizacaoInicio: inicio, dataDisponibilizacaoFim: dia, ...filtro }, 1, fetchFn);
+        const itens = r.items || [];
+        return `${nome}: ${r.count}, ${itens.filter((i) => re.test(String(i.texto || ''))).length} de ${itens.length} em ${((Date.now() - t0) / 1000).toFixed(1)}s`;
+      }));
+    } catch (e) { partes.push(`${nome}: ${e.message}`); }
+  }
+  return `busca no teor em ${dia}. ${partes.join(' | ')}`;
 }
 
 const limpo = (v, max = 500) => (v == null ? null : String(v).trim().slice(0, max) || null);

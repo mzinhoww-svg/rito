@@ -156,6 +156,121 @@ async function popularEscritorioAtomico(esc, fn) {
   }
 }
 
+// Dados de exemplo de um escritório (clientes, processos, prazos, leads, documentos e honorários fictícios).
+// Usado pelo seed e pelo teste grátis (src/acesso-whatsapp.js): quem testa já encontra o Rito com movimento.
+// esc = { contaId, donoId, porPapel }. Tudo numa transação: se falhar, a conta recém-criada é apagada.
+export async function popularExemplo(esc) {
+  const temHonorarios = (await banco().query(`SELECT to_regclass('public.honorarios') AS t`)).rows[0]?.t !== null;
+  await popularEscritorioAtomico(esc, async () => {
+    const clienteIds = [];
+    for (let i = 0; i < CLIENTES_ESCRITORIO_1.length; i++) {
+      const [nome, tipo, doc] = CLIENTES_ESCRITORIO_1[i];
+      const c = await linha(
+        `INSERT INTO clientes (nome, tipo_pessoa, cpf_cnpj, telefone, email, observacoes, responsavel_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+        [
+          nome,
+          tipo,
+          doc,
+          `(11) 90000-${String(1001 + i).padStart(4, '0')}`,
+          `cliente${i + 1}@exemplo.test`,
+          'Cadastro fictício gerado pelo seed para testes e demonstração.',
+          esc.donoId,
+        ],
+      );
+      clienteIds.push(c.id);
+    }
+
+    const procIds = [];
+    for (let i = 0; i < PROCESSOS_SPEC.length; i++) {
+      const sp = PROCESSOS_SPEC[i];
+      const cnj = gerarCnjFicticio(sp.seq, sp.ano, sp.j, sp.tr, sp.orig);
+      // monitorar = false: processos fictícios nunca consultam o DataJud nem sobrescrevem dados da demo
+      const p = await linha(
+        `INSERT INTO processos (numero_cnj, numero_limpo, tribunal, segmento, classe, orgao_julgador, grau, encontrado, sincronizado_em, responsavel_id, anotacoes, monitorar)
+         VALUES ($1, $2, $3, $4, $5, $6, 'G1', true, now(), $7, $8, false) RETURNING id`,
+        [cnj.formatado, cnj.limpo, sp.trib, sp.seg, sp.classe, sp.orgao, esc.donoId, 'Processo fictício de demonstração.'],
+      );
+      procIds.push(p.id);
+      await query(
+        `INSERT INTO processo_clientes (processo_id, cliente_id, polo) VALUES ($1, $2, $3)`,
+        [p.id, clienteIds[i % clienteIds.length], i % 3 === 0 ? 'passivo' : 'ativo'],
+      );
+      await query(
+        `INSERT INTO movimentacoes (processo_id, impressao, grau, data_hora, codigo, nome, orgao, relevante)
+         VALUES ($1, $2, 'G1', now() - make_interval(hours => $3), 122, 'Intimação para manifestação nos autos', $4, true),
+                ($1, $5, 'G1', now() - make_interval(days => $6), 26, 'Distribuição por sorteio', $4, false)`,
+        [p.id, `seed-m1-${p.id}`, i + 2, sp.orgao, `seed-m2-${p.id}`, i + 5],
+      );
+    }
+
+    // Libera 2 processos para a estagiária (acesso_processos='selecionados') para testar a visão restrita
+    if (esc.porPapel?.estagiario && procIds.length >= 2) {
+      for (const pid of procIds.slice(0, 2)) {
+        await query(
+          `INSERT INTO processo_acessos (processo_id, usuario_id, origem, concedido_por)
+           VALUES ($1, $2, 'selecao', $3) ON CONFLICT DO NOTHING`,
+          [pid, esc.porPapel?.estagiario, esc.donoId],
+        );
+      }
+    }
+
+    // Prazos (inclui atrasados, hoje, amanhã, semana e cumpridos)
+    const prazosSpec = [
+      { desc: 'Manifestação sobre cálculo judicial (ATRASADO)', proc: procIds[0], cli: clienteIds[0], dias: -2, sit: 'aberto' },
+      { desc: 'Protocolar contestação trabalhista', proc: procIds[3], cli: clienteIds[3], dias: 0, sit: 'aberto' },
+      { desc: 'Réplica à contestação bancária', proc: procIds[0], cli: clienteIds[0], dias: 1, sit: 'aberto' },
+      { desc: 'Juntar procuração atualizada e comprovantes', proc: procIds[5], cli: clienteIds[5], dias: 1, sit: 'aberto' },
+      { desc: 'Audiência de conciliação', proc: procIds[1], cli: clienteIds[1], dias: 3, sit: 'aberto' },
+      { desc: 'Recurso ordinário — preparo de custas', proc: procIds[4], cli: clienteIds[4], dias: 6, sit: 'aberto' },
+      { desc: 'Petição inicial protocolada', proc: procIds[2], cli: clienteIds[2], dias: -4, sit: 'cumprido' },
+    ];
+    for (const pz of prazosSpec) {
+      await query(
+        `INSERT INTO prazos (processo_id, cliente_id, descricao, vencimento, situacao, responsavel_id, criado_por, cumprido_em)
+         VALUES ($1, $2, $3, $4, $5, $6, $6, CASE WHEN $5 = 'cumprido' THEN now() ELSE NULL END)`,
+        [pz.proc, pz.cli, pz.desc, isoOffset(pz.dias), pz.sit, esc.donoId],
+      );
+    }
+
+    // Leads vindos da landing
+    await query(
+      `INSERT INTO leads (nome, telefone, email, mensagem, origem) VALUES
+       ('Fernanda Oliveira (teste)', '(11) 90000-8801', 'fernanda@exemplo.test', 'Gostaria de orientação sobre revisão de pensão alimentícia.', 'site'),
+       ('Henrique Tavares (teste)', '(11) 90000-8802', 'henrique@exemplo.test', 'Recebemos notificação trabalhista e precisamos agendar consulta.', 'site')`,
+    );
+
+    // Documentos pendentes
+    await query(
+      `INSERT INTO documentos_pendentes (cliente_id, processo_id, descricao, ate, criado_por) VALUES
+       ($1, $2, 'Procuração assinada + extratos bancários', $3, $4),
+       ($5, $6, 'Comprovante de residência atualizado', $7, $4)`,
+      [clienteIds[0], procIds[0], isoOffset(2), esc.donoId, clienteIds[1], procIds[1], isoOffset(4)],
+    );
+
+    if (temHonorarios) {
+      const h1 = await linha(
+        `INSERT INTO honorarios (cliente_id, processo_id, descricao, modalidade, valor_total_centavos, parcelas, vencimento, criado_por)
+         VALUES ($1, $2, 'Honorários ação revisional', 'parcelado', 800000, 4, $3, $4) RETURNING id`,
+        [clienteIds[0], procIds[0], isoOffset(10), esc.donoId],
+      );
+      await query(
+        `INSERT INTO honorarios_pagamentos (honorario_id, valor_centavos, forma, criado_por) VALUES ($1, 600000, 'pix', $2)`,
+        [h1.id, esc.donoId],
+      );
+      const h2 = await linha(
+        `INSERT INTO honorarios (cliente_id, processo_id, descricao, modalidade, valor_total_centavos, parcelas, vencimento, criado_por)
+         VALUES ($1, $2, 'Defesa trabalhista empresarial', 'parcelado', 1850000, 3, $3, $4) RETURNING id`,
+        [clienteIds[9], procIds[3], isoOffset(-2), esc.donoId],
+      );
+      await query(
+        `INSERT INTO honorarios_pagamentos (honorario_id, valor_centavos, forma, criado_por) VALUES ($1, 1200000, 'transferencia', $2)`,
+        [h2.id, esc.donoId],
+      );
+    }
+  });
+}
+
 async function popular() {
   validarAmbienteSeed();
   abrirBanco();
@@ -180,118 +295,7 @@ async function popular() {
       return;
     }
 
-    const temHonorarios = (await banco().query(`SELECT to_regclass('public.honorarios') AS t`)).rows[0]?.t !== null;
-
-    if (esc1.novo) {
-      await popularEscritorioAtomico(esc1, async () => {
-        const clienteIds = [];
-        for (let i = 0; i < CLIENTES_ESCRITORIO_1.length; i++) {
-          const [nome, tipo, doc] = CLIENTES_ESCRITORIO_1[i];
-          const c = await linha(
-            `INSERT INTO clientes (nome, tipo_pessoa, cpf_cnpj, telefone, email, observacoes, responsavel_id)
-             VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-            [
-              nome,
-              tipo,
-              doc,
-              `(11) 90000-${String(1001 + i).padStart(4, '0')}`,
-              `cliente${i + 1}@exemplo.test`,
-              'Cadastro fictício gerado pelo seed para testes e demonstração.',
-              esc1.donoId,
-            ],
-          );
-          clienteIds.push(c.id);
-        }
-
-        const procIds = [];
-        for (let i = 0; i < PROCESSOS_SPEC.length; i++) {
-          const sp = PROCESSOS_SPEC[i];
-          const cnj = gerarCnjFicticio(sp.seq, sp.ano, sp.j, sp.tr, sp.orig);
-          // monitorar = false: processos fictícios nunca consultam o DataJud nem sobrescrevem dados da demo
-          const p = await linha(
-            `INSERT INTO processos (numero_cnj, numero_limpo, tribunal, segmento, classe, orgao_julgador, grau, encontrado, sincronizado_em, responsavel_id, anotacoes, monitorar)
-             VALUES ($1, $2, $3, $4, $5, $6, 'G1', true, now(), $7, $8, false) RETURNING id`,
-            [cnj.formatado, cnj.limpo, sp.trib, sp.seg, sp.classe, sp.orgao, esc1.donoId, 'Processo fictício de demonstração.'],
-          );
-          procIds.push(p.id);
-          await query(
-            `INSERT INTO processo_clientes (processo_id, cliente_id, polo) VALUES ($1, $2, $3)`,
-            [p.id, clienteIds[i % clienteIds.length], i % 3 === 0 ? 'passivo' : 'ativo'],
-          );
-          await query(
-            `INSERT INTO movimentacoes (processo_id, impressao, grau, data_hora, codigo, nome, orgao, relevante)
-             VALUES ($1, $2, 'G1', now() - make_interval(hours => $3), 122, 'Intimação para manifestação nos autos', $4, true),
-                    ($1, $5, 'G1', now() - make_interval(days => $6), 26, 'Distribuição por sorteio', $4, false)`,
-            [p.id, `seed-m1-${p.id}`, i + 2, sp.orgao, `seed-m2-${p.id}`, i + 5],
-          );
-        }
-
-        // Libera 2 processos para a estagiária (acesso_processos='selecionados') para testar a visão restrita
-        if (esc1.porPapel.estagiario && procIds.length >= 2) {
-          for (const pid of procIds.slice(0, 2)) {
-            await query(
-              `INSERT INTO processo_acessos (processo_id, usuario_id, origem, concedido_por)
-               VALUES ($1, $2, 'selecao', $3) ON CONFLICT DO NOTHING`,
-              [pid, esc1.porPapel.estagiario, esc1.donoId],
-            );
-          }
-        }
-
-        // Prazos (inclui atrasados, hoje, amanhã, semana e cumpridos)
-        const prazosSpec = [
-          { desc: 'Manifestação sobre cálculo judicial (ATRASADO)', proc: procIds[0], cli: clienteIds[0], dias: -2, sit: 'aberto' },
-          { desc: 'Protocolar contestação trabalhista', proc: procIds[3], cli: clienteIds[3], dias: 0, sit: 'aberto' },
-          { desc: 'Réplica à contestação bancária', proc: procIds[0], cli: clienteIds[0], dias: 1, sit: 'aberto' },
-          { desc: 'Juntar procuração atualizada e comprovantes', proc: procIds[5], cli: clienteIds[5], dias: 1, sit: 'aberto' },
-          { desc: 'Audiência de conciliação', proc: procIds[1], cli: clienteIds[1], dias: 3, sit: 'aberto' },
-          { desc: 'Recurso ordinário — preparo de custas', proc: procIds[4], cli: clienteIds[4], dias: 6, sit: 'aberto' },
-          { desc: 'Petição inicial protocolada', proc: procIds[2], cli: clienteIds[2], dias: -4, sit: 'cumprido' },
-        ];
-        for (const pz of prazosSpec) {
-          await query(
-            `INSERT INTO prazos (processo_id, cliente_id, descricao, vencimento, situacao, responsavel_id, criado_por, cumprido_em)
-             VALUES ($1, $2, $3, $4, $5, $6, $6, CASE WHEN $5 = 'cumprido' THEN now() ELSE NULL END)`,
-            [pz.proc, pz.cli, pz.desc, isoOffset(pz.dias), pz.sit, esc1.donoId],
-          );
-        }
-
-        // Leads vindos da landing
-        await query(
-          `INSERT INTO leads (nome, telefone, email, mensagem, origem) VALUES
-           ('Fernanda Oliveira (teste)', '(11) 90000-8801', 'fernanda@exemplo.test', 'Gostaria de orientação sobre revisão de pensão alimentícia.', 'site'),
-           ('Henrique Tavares (teste)', '(11) 90000-8802', 'henrique@exemplo.test', 'Recebemos notificação trabalhista e precisamos agendar consulta.', 'site')`,
-        );
-
-        // Documentos pendentes
-        await query(
-          `INSERT INTO documentos_pendentes (cliente_id, processo_id, descricao, ate, criado_por) VALUES
-           ($1, $2, 'Procuração assinada + extratos bancários', $3, $4),
-           ($5, $6, 'Comprovante de residência atualizado', $7, $4)`,
-          [clienteIds[0], procIds[0], isoOffset(2), esc1.donoId, clienteIds[1], procIds[1], isoOffset(4)],
-        );
-
-        if (temHonorarios) {
-          const h1 = await linha(
-            `INSERT INTO honorarios (cliente_id, processo_id, descricao, modalidade, valor_total_centavos, parcelas, vencimento, criado_por)
-             VALUES ($1, $2, 'Honorários ação revisional', 'parcelado', 800000, 4, $3, $4) RETURNING id`,
-            [clienteIds[0], procIds[0], isoOffset(10), esc1.donoId],
-          );
-          await query(
-            `INSERT INTO honorarios_pagamentos (honorario_id, valor_centavos, forma, criado_por) VALUES ($1, 600000, 'pix', $2)`,
-            [h1.id, esc1.donoId],
-          );
-          const h2 = await linha(
-            `INSERT INTO honorarios (cliente_id, processo_id, descricao, modalidade, valor_total_centavos, parcelas, vencimento, criado_por)
-             VALUES ($1, $2, 'Defesa trabalhista empresarial', 'parcelado', 1850000, 3, $3, $4) RETURNING id`,
-            [clienteIds[9], procIds[3], isoOffset(-2), esc1.donoId],
-          );
-          await query(
-            `INSERT INTO honorarios_pagamentos (honorario_id, valor_centavos, forma, criado_por) VALUES ($1, 1200000, 'transferencia', $2)`,
-            [h2.id, esc1.donoId],
-          );
-        }
-      });
-    }
+    if (esc1.novo) await popularExemplo(esc1);
 
     if (esc2.novo) {
       await popularEscritorioAtomico(esc2, async () => {
