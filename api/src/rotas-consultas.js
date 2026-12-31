@@ -6,7 +6,8 @@ import { falha, texto, inteiro, data, booleano } from './http.js';
 import { exigirJuridico, exigirAdvogado, excedeu } from './auth.js';
 import { consultarComunicacoes, ErroDjen } from './djen.js';
 import { consultarProcesso, normalizar, pesquisarProcessos, ErroDataJud } from './datajud.js';
-import { consultarDocumento, situacaoDocumento } from './consulta-documento.js';
+import { consultarDocumento, situacaoDocumento, mascararDocumento } from './consulta-documento.js';
+import { publicacoesComDocumento } from './documento-djen.js';
 import { cpfValido, cnpjValido } from './sigilo.js';
 import { lerNumeroCnj } from './cnj.js';
 import { somarDias, diasEntre, hoje as hojeLocal } from './datas.js';
@@ -19,6 +20,27 @@ const JANELA_MAX_DIAS = 366;
 const GRAUS = new Set(['G1', 'G2', 'JE', 'TR', 'SUP']);
 // número → id dos processos que o escritório já tem (só os que a pessoa pode ver, pela RLS)
 const cadastradosDe = async (numeros) => new Map((await linhas('SELECT id, numero_limpo FROM processos WHERE numero_limpo = ANY($1)', [numeros])).map((p) => [p.numero_limpo, p.id]));
+
+// período pedido, com o padrão de 90 dias e o teto de JANELA_MAX_DIAS
+function lerPeriodo(pedidoDe, pedidoAte) {
+  const ate = data(pedidoAte, { campo: 'ate' }) || hojeLocal();
+  const de = data(pedidoDe, { campo: 'de' }) || somarDias(ate, -90);
+  if (de > ate) falha(400, 'Período invertido.');
+  if (diasEntre(de, ate) > JANELA_MAX_DIAS) falha(400, `Período de no máximo ${JANELA_MAX_DIAS} dias.`);
+  return { de, ate };
+}
+async function noDjen(fn) {
+  try { return await fn(); } catch (e) {
+    if (e instanceof ErroDjen) falha(e.temporario ? 503 : 400, e.message);
+    throw e;
+  }
+}
+// um processo achado no DJEN, como a tela mostra
+const processoDjen = (g, cadastrados) => ({
+  numero_cnj: g.numero_cnj, tribunal: g.sigla_tribunal, publicacoes: g.publicacoes, primeira_publicacao: g.primeira_data, ultima_publicacao: g.ultima_data,
+  ultimo_tipo: g.tipo_documento, processo_id: cadastrados.get(g.numero_limpo) || null,
+});
+const maisRecente = (a, b) => b.ultima_data.localeCompare(a.ultima_data);
 
 export async function rotasConsultas(req, caminho, corpo, u, params) {
   const m = req.method;
@@ -87,8 +109,8 @@ export async function rotasConsultas(req, caminho, corpo, u, params) {
     return [200, { total: res.total, total_minimo: res.total_minimo, depois: res.depois,
       processos: achados.map(({ cnj, numero, ...p }) => ({ numero_cnj: cnj.formatado, tribunal, ...p, processo_id: cadastrados.get(cnj.limpo) || null })) }];
   }
-  // CPF/CNPJ: o DataJud e o DJEN não buscam por documento. Com a API paga ligada, busca qualquer pessoa; sem ela, só acha
-  // o cliente do escritório com o documento, e a tela busca pelo nome dele. POST: o documento não fica no endereço.
+  // CPF/CNPJ: procura o número escrito no teor das publicações do DJEN (de graça) e diz se é de um cliente do escritório.
+  // Com a API paga ligada, usa a dela. POST: o documento não fica no endereço.
   if (caminho === '/api/consultas/documento' && m === 'POST') {
     exigirAdvogado(u);
     if (u.via_token) falha(403, 'Faça isso com login, não com token de API.');
@@ -96,7 +118,18 @@ export async function rotasConsultas(req, caminho, corpo, u, params) {
     const doc = String(corpo.documento ?? '').replace(/\D/g, '');
     if (!cpfValido(doc) && !cnpjValido(doc)) falha(400, 'CPF ou CNPJ inválido. Confira os números.');
     const antes = await situacaoDocumento();
-    if (!antes.ligado) return [200, { ligado: false, cliente: await linha('SELECT id, nome FROM clientes WHERE cpf_cnpj = $1', [doc]) || null }];
+    if (!antes.ligado) {
+      const { de, ate } = lerPeriodo(corpo.de, corpo.ate);
+      const cliente = await linha('SELECT id, nome FROM clientes WHERE cpf_cnpj = $1', [doc]) || null;
+      const res = await noDjen(() => publicacoesComDocumento(doc, { inicio: de, fim: ate }));
+      const grupos = agruparPorProcesso(res.itens, '').sort(maisRecente);
+      const cadastrados = await cadastradosDe(grupos.map((g) => g.numero_limpo));
+      const tipo = doc.length === 11 ? 'cpf' : 'cnpj';
+      const termo = mascararDocumento(doc);
+      await query('INSERT INTO consultas_registro (usuario_id, tipo, termo, periodo_de, periodo_ate, resultados) VALUES ($1, $2, $3, $4, $5, $6)',
+        [u.id, tipo, termo, de, ate, grupos.length]);
+      return [200, { ligado: false, cliente, djen: { consulta: { tipo, termo, de, ate, completo: res.completo }, nomes: res.nomes, processos: grupos.map((g) => processoDjen(g, cadastrados)) } }];
+    }
     const res = await consultarDocumento(doc, u);
     const cadastrados = await cadastradosDe(res.processos.map((p) => p.numero_limpo));
     return [200, { ligado: true, termo: res.termo, total: res.total, restantes: (await situacaoDocumento()).restantes, limite: antes.limite,
@@ -107,11 +140,7 @@ export async function rotasConsultas(req, caminho, corpo, u, params) {
   if (caminho === '/api/consultas/djen' && m === 'GET') {
     exigirAdvogado(u);
     if (excedeu(`consulta-djen:${u.id}`, 30, 60)) falha(429, 'Muitas consultas seguidas. Espere alguns minutos.');
-    const hoje = hojeLocal();
-    const ate = data(params.get('ate'), { campo: 'ate' }) || hoje;
-    const de = data(params.get('de'), { campo: 'de' }) || somarDias(ate, -90);
-    if (de > ate) falha(400, 'Período invertido.');
-    if (diasEntre(de, ate) > JANELA_MAX_DIAS) falha(400, `Período de no máximo ${JANELA_MAX_DIAS} dias.`);
+    const { de, ate } = lerPeriodo(params.get('de'), params.get('ate'));
     let filtro, tipo, termo;
     if (params.get('oab')) {
       const mo = String(params.get('oab')).toUpperCase().match(/^(\d{1,7})\s*[/-]?\s*([A-Z]{2})$/);
@@ -126,23 +155,16 @@ export async function rotasConsultas(req, caminho, corpo, u, params) {
       if (cnj.erro) falha(400, cnj.erro);
       filtro = { numeroProcesso: cnj.limpo }; tipo = 'processo'; termo = cnj.formatado;
     } else falha(400, 'Informe oab, parte ou processo.');
-    let res;
-    try { res = await consultarComunicacoes(filtro); } catch (e) {
-      if (e instanceof ErroDjen) falha(e.temporario ? 503 : 400, e.message);
-      throw e;
-    }
+    const res = await noDjen(() => consultarComunicacoes(filtro));
     const grupos = agruparPorProcesso(res.itens, tipo === 'parte' ? termo : '');
     // já cadastrados (e visíveis para quem consultou)
-    const cadastrados = new Map((await linhas('SELECT id, numero_limpo FROM processos WHERE numero_limpo = ANY($1)', [grupos.map((g) => g.numero_limpo)]))
-      .map((p) => [p.numero_limpo, p.id]));
+    const cadastrados = await cadastradosDe(grupos.map((g) => g.numero_limpo));
     await query(`INSERT INTO consultas_registro (usuario_id, tipo, termo, periodo_de, periodo_ate, resultados) VALUES ($1, $2, $3, $4, $5, $6)`,
       [u.id, tipo, termo, tipo === 'processo' ? null : de, tipo === 'processo' ? null : ate, grupos.length]);
     return [200, {
       consulta: { tipo, termo, de: tipo === 'processo' ? null : de, ate: tipo === 'processo' ? null : ate, fonte: 'DJEN (CNJ)', completo: res.completo },
-      processos: grupos.sort((a, b) => b.ultima_data.localeCompare(a.ultima_data)).map((g) => ({
-        numero_cnj: g.numero_cnj, tribunal: g.sigla_tribunal, publicacoes: g.publicacoes, primeira_publicacao: g.primeira_data, ultima_publicacao: g.ultima_data,
-        ultimo_tipo: g.tipo_documento, polo: tipo === 'parte' ? (g.polo === 'P' ? 'passivo' : g.polo === 'A' ? 'ativo' : null) : undefined,
-        processo_id: cadastrados.get(g.numero_limpo) || null,
+      processos: grupos.sort(maisRecente).map((g) => ({
+        ...processoDjen(g, cadastrados), polo: tipo === 'parte' ? (g.polo === 'P' ? 'passivo' : g.polo === 'A' ? 'ativo' : null) : undefined,
       })),
       aviso: tipo === 'parte' ? 'Nomes iguais (homônimos) aparecem juntos: confira antes de agir.' : null,
     }];

@@ -1,17 +1,17 @@
 // Consulta: um campo só para achar processos. O Rito entende o que foi digitado:
 //   número CNJ → capa e andamentos no DataJud + publicações no DJEN · OAB ou nome → publicações no DJEN
-//   CPF/CNPJ → as fontes oficiais não buscam por documento: usa a API paga, se ligada; senão, acha o cliente do
-//   escritório e busca pelo nome dele
+//   CPF/CNPJ → publicações do DJEN em que o número aparece escrito, e os nomes delas para buscar também pelo nome
+//   (se for de um cliente do escritório, já busca pelo nome dele). Com a API paga ligada, usa a dela
 // "Por tribunal e assunto": pesquisa no DataJud pelos campos públicos da capa, em qualquer tribunal da API.
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { FilePlus2, Landmark, Loader2, Search } from 'lucide-react';
 import { ErroApi, processosApi } from '../lib/api';
-import { consultasApi, type FiltrosPesquisa, type RespostaConsultaDjen, type RespostaDataJud, type RespostaDocumento, type RespostaPesquisa } from '../lib/api-intimacoes';
+import { consultasApi, type FiltrosPesquisa, type RespostaConsultaDjen, type RespostaDataJud, type RespostaDocumento, type ProcessoConsultaDjen, type RespostaPesquisa } from '../lib/api-intimacoes';
 import { formatarDataCurta, hojeIso, somarDiasIso } from '../lib/format';
 import { Botao, Chips, Grupo, Migalha, Paginado, Pilula, Topo, Vazio } from '../ui/kit';
 
 type Tipo = 'documento' | 'processo' | 'oab' | 'parte';
-const NOME_TIPO: Record<Tipo, string> = { documento: 'CPF ou CNPJ de cliente', processo: 'número do processo', oab: 'OAB', parte: 'nome da parte' };
+const NOME_TIPO: Record<Tipo, string> = { documento: 'CPF ou CNPJ', processo: 'número do processo', oab: 'OAB', parte: 'nome da parte' };
 const campo = 'w-full rounded-2xl border border-black/10 bg-[#faf9f7] px-3.5 py-2.5 text-sm focus:outline-none focus:border-black/30';
 const rotulo = 'block text-xs font-medium text-neutral-600 mb-1';
 const mensagem = (e: unknown) => (e instanceof ErroApi || e instanceof Error ? e.message : 'Não foi possível consultar.');
@@ -35,6 +35,7 @@ export function PaginaConsulta() {
   const [djen, setDjen] = useState<RespostaConsultaDjen | null>(null);
   const [datajud, setDatajud] = useState<RespostaDataJud | null>(null);
   const [documento, setDocumento] = useState<Extract<RespostaDocumento, { ligado: true }> | null>(null);
+  const [porDocumento, setPorDocumento] = useState<Extract<RespostaDocumento, { ligado: false }> | null>(null);
   const [modo, setModo] = useState<'direta' | 'pesquisa'>('direta');
   const [erroDatajud, setErroDatajud] = useState<string | null>(null);
   const [cadastrados, setCadastrados] = useState<Record<string, number>>({});
@@ -44,8 +45,8 @@ export function PaginaConsulta() {
   async function consultar(e: FormEvent) {
     e.preventDefault();
     const t = termo.trim();
-    setErro(null); setAviso(null); setDjen(null); setDatajud(null); setErroDatajud(null); setDocumento(null);
-    if (!tipo) { setErro('Digite o nome completo, a OAB com o estado (123456/SP), o número do processo com 20 dígitos ou o CPF ou CNPJ de um cliente do escritório.'); return; }
+    setErro(null); setAviso(null); setDjen(null); setDatajud(null); setErroDatajud(null); setDocumento(null); setPorDocumento(null);
+    if (!tipo) { setErro('Digite o nome completo, a OAB com o estado (123456/SP), o número do processo com 20 dígitos ou o CPF ou CNPJ.'); return; }
     setConsultando(true);
     try {
       if (tipo === 'processo') {
@@ -53,12 +54,13 @@ export function PaginaConsulta() {
         if (a.status === 'fulfilled') setDatajud(a.value); else setErroDatajud(mensagem(a.reason));
         if (b.status === 'fulfilled') setDjen(b.value); else setErro(mensagem(b.reason));
       } else if (tipo === 'documento') {
-        const r = await consultasApi.documento(t);
+        const r = await consultasApi.documento(t, { de, ate });
         if (r.ligado) { setDocumento(r); return; }
-        const { cliente } = r;
-        if (!cliente) { setAviso('Nenhum cliente do escritório tem este CPF ou CNPJ. Para procurar outra pessoa ou empresa, digite o nome completo.'); return; }
-        setAviso(`CPF/CNPJ de ${cliente.nome}. Buscando pelo nome, porque as fontes oficiais não buscam por documento.`);
-        setDjen(await consultasApi.djen({ parte: cliente.nome }, { de, ate }));
+        setPorDocumento(r);
+        if (r.cliente) {
+          setAviso(`Este documento é de ${r.cliente.nome}, cliente do escritório. Busquei também pelo nome.`);
+          setDjen(await consultasApi.djen({ parte: r.cliente.nome }, { de, ate }));
+        }
       } else {
         setDjen(await consultasApi.djen(tipo === 'oab' ? { oab: t } : { parte: t }, { de, ate }));
       }
@@ -67,6 +69,11 @@ export function PaginaConsulta() {
     } finally {
       setConsultando(false);
     }
+  }
+
+  async function buscarNome(nome: string) {
+    setErro(null); setDjen(null); setConsultando(true);
+    try { setDjen(await consultasApi.djen({ parte: nome }, { de, ate })); } catch (err) { setErro(mensagem(err)); } finally { setConsultando(false); }
   }
 
   async function cadastrar(numero: string) {
@@ -90,9 +97,9 @@ export function PaginaConsulta() {
 
   return (
     <div className="space-y-4">
-      <Topo linha={<Migalha para="processos" rotulo="Processos" />} titulo="Consulta" sub="Ache processos nas bases oficiais do CNJ: por número, nome, OAB, tribunal ou CPF/CNPJ de um cliente." />
+      <Topo linha={<Migalha para="processos" rotulo="Processos" />} titulo="Consulta" sub="Ache processos nas bases oficiais do CNJ: por número, nome, OAB, CPF/CNPJ ou tribunal." />
 
-      <Chips opcoes={[{ id: 'direta', rotulo: 'Número, nome, OAB ou cliente' }, { id: 'pesquisa', rotulo: 'Por tribunal e assunto' }]} valor={modo} onChange={(m) => { setModo(m); setErro(null); }} />
+      <Chips opcoes={[{ id: 'direta', rotulo: 'Número, nome, OAB ou CPF' }, { id: 'pesquisa', rotulo: 'Por tribunal e assunto' }]} valor={modo} onChange={(m) => { setModo(m); setErro(null); }} />
 
       {modo === 'pesquisa' && <Pesquisa acao={acao} erroAcao={erro} />}
       {modo === 'direta' && <>
@@ -101,7 +108,7 @@ export function PaginaConsulta() {
           <div className="grow basis-72 min-w-0">
             <label className={rotulo} htmlFor="consulta-termo">O que você procura</label>
             <input id="consulta-termo" className={campo} value={termo} onChange={(e) => setTermo(e.target.value)} autoComplete="off" maxLength={150}
-              placeholder="Nome completo, OAB, processo ou CPF de cliente" />
+              placeholder="Nome completo, OAB, processo ou CPF" />
           </div>
           {tipo !== 'processo' && <>
             <div className="grow sm:grow-0"><label className={rotulo} htmlFor="consulta-de">De</label><input id="consulta-de" type="date" className={campo} value={de} max={ate} onChange={(e) => setDe(e.target.value)} /></div>
@@ -138,6 +145,26 @@ export function PaginaConsulta() {
         </Grupo>
       )}
 
+      {porDocumento && (
+        <Grupo cartao icone={Search} titulo={`${porDocumento.djen.processos.length} ${porDocumento.djen.processos.length === 1 ? 'processo' : 'processos'} com o número ${porDocumento.djen.consulta.termo}`}>
+          <p className="text-xs k-suave mb-2">O número aparece escrito nestas publicações do Diário de Justiça. Muitas publicações trazem só o nome, então esta lista não vale como certidão.</p>
+          {!porDocumento.djen.consulta.completo && <div className="k-aviso mb-3">Muitas publicações para conferir: a lista pode estar incompleta. Reduza o período.</div>}
+          {porDocumento.djen.processos.length === 0
+            ? <Vazio icone={Search} titulo="Nenhuma publicação com este número">Mude o período ou digite o nome completo da pessoa ou empresa.</Vazio>
+            : <Paginado itens={porDocumento.djen.processos} rotulo="processos" reiniciarCom={porDocumento}>{(vis) => (
+              <ul className="divide-y divide-black/[0.06]">
+                {vis.map((p) => <Linha key={p.numero_cnj} numero={p.numero_cnj} tribunal={p.tribunal} acao={acao(p.numero_cnj, p.processo_id)} detalhes={detalhesDjen(p)} />)}
+              </ul>
+            )}</Paginado>}
+          {porDocumento.djen.nomes.length > 0 && (
+            <div className="mt-4">
+              <p className="text-sm mb-2">Para achar mais processos, busque pelo nome de quem tem este documento:</p>
+              <div className="flex flex-wrap gap-2">{porDocumento.djen.nomes.map((n) => <Botao key={n} disabled={consultando} onClick={() => void buscarNome(n)}>{n}</Botao>)}</div>
+            </div>
+          )}
+        </Grupo>
+      )}
+
       {djen && (
         <Grupo cartao icone={Search} titulo={djen.consulta.tipo === 'processo' ? 'Publicações no Diário de Justiça' : `${djen.processos.length} ${djen.processos.length === 1 ? 'processo' : 'processos'} · ${djen.consulta.termo}`}>
           {!djen.consulta.completo && <div className="k-aviso mb-3">Muitas publicações: a lista pode estar incompleta. Reduza o período.</div>}
@@ -151,7 +178,7 @@ export function PaginaConsulta() {
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2 text-sm font-medium"><span className="tabular-nums">{p.numero_cnj}</span>{p.tribunal && <Pilula tom="suave" semPonto>{p.tribunal}</Pilula>}</div>
                       <p className="text-xs k-suave mt-0.5">
-                        {[`${p.publicacoes} ${p.publicacoes === 1 ? 'publicação' : 'publicações'}`, `última em ${formatarDataCurta(p.ultima_publicacao)}`, p.ultimo_tipo, p.polo && `polo ${p.polo}`].filter(Boolean).join(' · ')}
+                        {[...detalhesDjen(p), p.polo && `polo ${p.polo}`].filter(Boolean).join(' · ')}
                       </p>
                     </div>
                     {djen.consulta.tipo !== 'processo' || !datajud?.encontrado ? acao(p.numero_cnj, p.processo_id) : null}
@@ -179,6 +206,8 @@ export function PaginaConsulta() {
     </div>
   );
 }
+
+const detalhesDjen = (p: ProcessoConsultaDjen) => [`${p.publicacoes} ${p.publicacoes === 1 ? 'publicação' : 'publicações'}`, `última em ${formatarDataCurta(p.ultima_publicacao)}`, p.ultimo_tipo];
 
 function Linha({ numero, tribunal, detalhes, acao, selo }: { numero: string; tribunal: string | null; detalhes: Array<string | null | undefined | false>; acao: ReactNode; selo?: string }) {
   return (
