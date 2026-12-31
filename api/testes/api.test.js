@@ -24,7 +24,9 @@ const servidorDj = http.createServer((req, res) => {
     if (req.headers.authorization !== 'APIKey chave-de-teste') { res.writeHead(401); return res.end('{}'); }
     if (dj.modo === '429') { res.writeHead(429); return res.end('{}'); }
     if (dj.modo === 'fila') { res.writeHead(429, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: { caused_by: { type: 'es_rejected_execution_exception' } } })); }
-    const numero = JSON.parse(corpo).query.match.numeroProcesso;
+    const pedido = JSON.parse(corpo);
+    if (pedido.query.bool) { (dj.pesquisas ||= []).push(pedido); res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify(AMOSTRA)); }
+    const numero = pedido.query.match.numeroProcesso;
     if (dj.modo === 'vazio' || numero !== AMOSTRA.hits.hits[0]._source.numeroProcesso || !req.url.includes('api_publica_trf1')) {
       return res.end(JSON.stringify({ hits: { total: { value: 0 }, hits: [] } }));
     }
@@ -1324,6 +1326,80 @@ test('consulta avulsa no DJEN: por OAB, por nome de parte e por número, agrupad
   const reg = (await A('GET', '/api/consultas')).corpo.consultas;
   assert.deepEqual(reg.slice(0, 3).map((c) => c.tipo), ['processo', 'parte', 'oab']);
   assert.equal(reg[1].termo, 'Parte Exemplo A');
+});
+
+test('tela Consulta: capa no DataJud sem cadastrar e cliente pelo CPF', async () => {
+  let r = await A('GET', '/api/consultas/datajud?processo=0000832-35.2018.4.01.3202');
+  assert.equal(r.status, 200, JSON.stringify(r.corpo));
+  assert.equal(r.corpo.encontrado, true);
+  assert.equal(r.corpo.processo_id, ctx.processo);
+  assert.ok(r.corpo.classe && r.corpo.movimentos.length > 0 && r.corpo.movimentos.length <= 8);
+  assert.ok(r.corpo.movimentos.every((m, i, l) => !i || l[i - 1].data_hora >= m.data_hora), 'mais recente primeiro');
+  assert.deepEqual((await A('GET', '/api/consultas/datajud?processo=0000833-20.2018.4.01.3202')).corpo, { encontrado: false });
+  assert.equal((await A('GET', '/api/consultas/datajud?processo=123')).status, 400);
+  assert.equal((await EVA('GET', '/api/consultas/datajud?processo=0000832-35.2018.4.01.3202')).status, 403, 'consulta é de advogado');
+  const chave = process.env.DATAJUD_API_KEY;
+  process.env.DATAJUD_API_KEY = 'chave-trocada-pelo-cnj';
+  r = await A('GET', '/api/consultas/datajud?processo=0000832-35.2018.4.01.3202');
+  process.env.DATAJUD_API_KEY = chave;
+  assert.equal(r.status, 503);
+  assert.ok(!r.corpo.erro.includes('API_KEY'), 'não mostra configuração do servidor');
+
+  // pesquisa: tribunal da lista e ao menos um campo da capa
+  dj.pesquisas = [];
+  r = await A('GET', '/api/consultas/datajud/pesquisa?tribunal=trf1&classe=436&assunto=' + encodeURIComponent('Concessão') + '&de=2018-01-01&ate=2018-12-31');
+  assert.equal(r.status, 200, JSON.stringify(r.corpo));
+  assert.equal(r.corpo.processos[0].processo_id, ctx.processo);
+  assert.equal(r.corpo.depois, null);
+  const [q] = dj.pesquisas;
+  assert.deepEqual(q.query.bool.must.slice(0, 2), [{ match: { 'classe.codigo': 436 } }, { match: { 'assuntos.nome': { query: 'Concessão', operator: 'and' } } }]);
+  assert.equal(q.query.bool.must[2].bool.should.length, 2, 'data ISO e compacta');
+  assert.ok(!JSON.stringify(q).includes('null') && !JSON.stringify(q).includes('undefined'));
+  await A('GET', '/api/consultas/datajud/pesquisa?tribunal=trf1&orgao=16403&depois=1681366085550');
+  assert.deepEqual(dj.pesquisas[1].search_after, [1681366085550]);
+  assert.equal((await A('GET', '/api/consultas/datajud/pesquisa?tribunal=../x&classe=1')).status, 400);
+  assert.equal((await A('GET', '/api/consultas/datajud/pesquisa?tribunal=trf1')).status, 400);
+
+  // CPF: sem a API paga, só o cliente do escritório
+  const nome = 'Cliente Da Consulta';
+  assert.equal((await A('POST', '/api/clientes', { nome, tipo_pessoa: 'PF', cpf_cnpj: '390.533.447-05' })).status, 201);
+  const doc = (documento, quem = A) => quem('POST', '/api/consultas/documento', { documento });
+  r = await doc('390.533.447-05');
+  assert.equal(r.corpo.ligado, false);
+  assert.equal(r.corpo.cliente?.nome, nome, JSON.stringify(r.corpo));
+  assert.deepEqual((await doc('111.444.777-35')).corpo, { ligado: false, cliente: null });
+  assert.equal((await doc('111.111.111-11')).status, 400);
+  assert.equal((await doc('390.533.447-05', EVA)).status, 403);
+
+  // com a API paga (simulada): cobra uma vez, repete da memória, respeita o limite e guarda o documento mascarado
+  const jm = { chamadas: [], status: 200 };
+  const servidorJm = http.createServer((req, res) => {
+    jm.chamadas.push([req.url, req.headers.authorization]);
+    res.writeHead(jm.status, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ total: 2, total_disponivel: 5, processos: [
+      { numero: '00008323520184013202', tribunal: 'TRF1', classe: 'Juizado', data_ajuizamento: '2018-10-29', partes: [{ nome: 'PARTE X', polo: 'ATIVO' }] }, { numero: '123' }] }));
+  });
+  await new Promise((ok) => servidorJm.listen(0, '127.0.0.1', ok));
+  Object.assign(process.env, { JURIMAIS_API_KEY: 'jm-teste', JURIMAIS_URL: `http://127.0.0.1:${servidorJm.address().port}`, CONSULTA_DOC_LIMITE_ESCRITORIO: '1' });
+  try {
+    jm.status = 402;
+    assert.equal((await doc('529.982.247-25')).status, 503, 'erro do fornecedor não gasta o limite');
+    jm.status = 200;
+    r = await doc('529.982.247-25');
+    assert.equal(r.status, 200, JSON.stringify(r.corpo));
+    assert.deepEqual([r.corpo.total, r.corpo.processos.length, r.corpo.processos[0].processo_id, r.corpo.restantes], [5, 1, ctx.processo, 0]);
+    assert.deepEqual(jm.chamadas.at(-1), ['/api/v1/processos/busca?cpf=52998224725', 'Bearer jm-teste']);
+    const feitas = jm.chamadas.length;
+    assert.equal((await doc('52998224725')).status, 200, 'repetida sai da memória mesmo sem saldo');
+    assert.equal((await doc('390.533.447-05')).status, 429, 'limite do mês');
+    assert.equal(jm.chamadas.length, feitas);
+    const reg = (await A('GET', '/api/consultas')).corpo.consultas;
+    assert.equal(reg[0].termo, '***.982.247-**');
+    assert.ok(!JSON.stringify(reg).includes('52998224725'));
+  } finally {
+    for (const k of ['JURIMAIS_API_KEY', 'JURIMAIS_URL', 'CONSULTA_DOC_LIMITE_ESCRITORIO']) delete process.env[k];
+    await new Promise((ok) => servidorJm.close(ok));
+  }
 });
 
 test('nome de cliente monitorado: aparece num processo novo, vai para o Radar e para o webhook; vira processo cadastrado', async () => {
