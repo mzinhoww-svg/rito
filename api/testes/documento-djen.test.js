@@ -24,10 +24,14 @@ test('busca no teor: exige período e para no teto de páginas, sem dividir o pe
 });
 
 test('conferência ao subir: só contagens, nunca um CPF', async () => {
-  const fetchFn = async (url) => (new URL(url).searchParams.get('texto')
-    ? resposta([{ texto: 'CPF 111.444.777-35' }, { texto: 'CPF nos autos' }], 40) : resposta([{ texto: 'Intimação' }], 1000));
+  const fetchFn = async (url) => {
+    const q = new URL(url).searchParams;
+    assert.ok(q.get('texto') || q.get('siglaTribunal'), 'a API recusa listar tudo sem filtro');
+    if (q.get('texto') === 'CPF') return resposta([{ texto: 'CPF 111.444.777-35' }, { texto: 'CPF nos autos' }], 40);
+    return resposta(q.get('texto') === '00.000.000/0001-91' ? [{ texto: 'CNPJ 00.000.000/0001-91' }] : [{ texto: 'Intimação' }]);
+  };
   const r = await conferirTeorDjen('2026-12-01', { fetchFn });
-  assert.match(r, /1000 publicações, 40 com a palavra CPF \(amostra: 2 de 2 conferem, 1 com o número inteiro\)/);
+  assert.match(r, /TJSP 1, com CPF inteiro 0 de 1; palavra CPF 40, com CPF inteiro 1 de 2; CNPJ de teste 1, conferem 1 de 1; só números 1, conferem 0 de 1/);
   assert.ok(!r.includes('111.444'));
   assert.match(await conferirTeorDjen('2026-12-01', { fetchFn: async () => { throw new Error('fora'); } }), /falhou/);
 });

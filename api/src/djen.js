@@ -139,18 +139,20 @@ export async function consultarComunicacoes(filtro, { fetchFn = fetch } = {}, pr
   return { itens, completo: false, ate: umDia ? filtro.fim : null };
 }
 
-// Ao subir o servidor: o filtro "texto" responde e é respeitado? Uma página de um dia, procurando a palavra "CPF" (não
-// consulta ninguém). Só contagens vão para o log: quantas publicações do dia têm a palavra e, na amostra, quantas trazem
-// um CPF escrito por inteiro. É o que diz quanto a busca por CPF no teor consegue achar.
+// Ao subir o servidor: o filtro "texto" responde e é respeitado? Quatro páginas de um dia: uma amostra do TJSP (a API não
+// lista tudo sem filtro), a palavra "CPF" e o CNPJ do Banco do Brasil nas duas grafias (empresa, nunca uma pessoa).
+// Só contagens vão para o log: é o que diz quanto a busca por documento no teor consegue achar.
 export async function conferirTeorDjen(dia, { fetchFn = fetch } = {}) {
-  const periodo = { dataDisponibilizacaoInicio: dia, dataDisponibilizacaoFim: dia };
+  const buscar = (f) => naVez(() => pagina({ dataDisponibilizacaoInicio: dia, dataDisponibilizacaoFim: dia, ...f }, 1, fetchFn));
+  const conta = (r, re) => `${(r.items || []).filter((i) => re.test(String(i.texto || ''))).length} de ${(r.items || []).length}`;
+  const inteiro = /(?<!\d)\d{3}\.\d{3}\.\d{3}-\d{2}(?!\d)/;
   try {
-    const todas = await naVez(() => pagina(periodo, 1, fetchFn));
-    const comCpf = await naVez(() => pagina({ ...periodo, texto: 'CPF' }, 1, fetchFn));
-    const conta = (l, re) => (l || []).filter((i) => re.test(String(i.texto || ''))).length;
-    const inteiro = /(?<!\d)\d{3}\.\d{3}\.\d{3}-\d{2}(?!\d)/;
-    return `busca no teor em ${dia}: ${todas.count} publicações, ${comCpf.count} com a palavra CPF (amostra: ${conta(comCpf.items, /cpf/i)} de ${(comCpf.items || []).length} conferem, `
-      + `${conta(comCpf.items, inteiro)} com o número inteiro). Sem filtro: ${conta(todas.items, inteiro)} de ${(todas.items || []).length} com CPF inteiro.`;
+    const tjsp = await buscar({ siglaTribunal: 'TJSP' });
+    const cpf = await buscar({ texto: 'CPF' });
+    const bb = await buscar({ texto: '00.000.000/0001-91' });
+    const bbNumeros = await buscar({ texto: '00000000000191' });
+    return `busca no teor em ${dia}: TJSP ${tjsp.count}, com CPF inteiro ${conta(tjsp, inteiro)}; palavra CPF ${cpf.count}, com CPF inteiro ${conta(cpf, inteiro)}; `
+      + `CNPJ de teste ${bb.count}, conferem ${conta(bb, /00\.000\.000\/0001-91/)}; só números ${bbNumeros.count}, conferem ${conta(bbNumeros, /00000000000191/)}.`;
   } catch (e) { return `busca no teor falhou (${e.message})`; }
 }
 
