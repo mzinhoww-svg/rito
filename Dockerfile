@@ -32,6 +32,7 @@ COPY --from=painel /build/painel/dist ./painel/dist
 COPY landing/ ./landing/
 COPY vendas/ ./vendas/
 COPY vendas-b/ ./vendas-b/
+COPY vendas-2/ ./vendas-2/
 COPY admin/ ./admin/
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
 COPY deploy/iniciar.sh /usr/local/bin/rito-iniciar
