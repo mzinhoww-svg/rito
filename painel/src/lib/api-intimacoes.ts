@@ -235,7 +235,18 @@ export interface RespostaPesquisa {
   }>;
 }
 export type RespostaDocumento =
-  | { ligado: false; cliente: { id: number; nome: string } | null }
+  | {
+      ligado: false;
+      /** cliente do escritório com este documento */
+      cliente: { id: number; nome: string } | null;
+      /** publicações do DJEN em que o número aparece escrito por inteiro */
+      djen: {
+        consulta: { tipo: 'cpf' | 'cnpj'; termo: string; de: string; ate: string; completo: boolean };
+        /** nomes nessas publicações (o dono do documento ou a outra parte) */
+        nomes: string[];
+        processos: ProcessoConsultaDjen[];
+      };
+    }
   | {
       ligado: true;
       termo: string;
@@ -279,8 +290,9 @@ export const consultasApi = {
   pesquisar: (f: FiltrosPesquisa, depois?: number) =>
     api<RespostaPesquisa>(`/api/consultas/datajud/pesquisa${montarQuery({ ...f, depois: depois ? String(depois) : undefined })}`),
   tribunais: () => api<{ tribunais: Array<{ indice: string; segmento: string }> }>('/api/tribunais'),
-  /** advogado. Processos de um CPF/CNPJ (API paga); desligada, devolve o cliente do escritório com o documento */
-  documento: (documento: string) => api<RespostaDocumento>('/api/consultas/documento', { method: 'POST', body: { documento } }),
+  /** advogado. Processos de um CPF/CNPJ: número escrito nas publicações do DJEN ou, se ligada, a API paga */
+  documento: (documento: string, periodo: { de?: string; ate?: string } = {}) =>
+    api<RespostaDocumento>('/api/consultas/documento', { method: 'POST', body: { documento, ...periodo } }),
   /** registro das consultas; o responsável vê as de todos com `todos = true` */
   registro: (todos = false) =>
     api<{ consultas: RegistroConsulta[] }>(`/api/consultas${todos ? '?de=todos' : ''}`),

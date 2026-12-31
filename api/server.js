@@ -31,6 +31,8 @@ import { receber } from './src/atendimento.js';
 import { rotasSecretaria, iniciarSecretaria } from './src/secretaria.js';
 import { rotasIntegracao, rotasIntegracoes } from './src/integracao.js';
 import { conferirDataJud } from './src/datajud.js';
+import { conferirTeorDjen } from './src/djen.js';
+import { hoje, somarDias } from './src/datas.js';
 import { rotasConsultas } from './src/rotas-consultas.js';
 import { rotasWebhooks, iniciarWebhooks } from './src/webhooks.js';
 import { rotasMni } from './src/rotas-mni.js';
@@ -451,6 +453,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   process.on('SIGINT', () => desligar('SIGINT'));
   if (!process.env.DATAJUD_API_KEY) console.warn('Aviso: sem DATAJUD_API_KEY no .env, o monitoramento de processos não consulta o DataJud.');
   else conferirDataJud().then((r) => console.log(`DataJud: ${r}`));
+  conferirTeorDjen(somarDias(hoje(), -14)).then((r) => console.log(`DJEN: ${r}`)); // um dia já fechado
   iniciarMonitor();
   iniciarRotinaDjen();
   iniciarWhatsapp(receber).catch((e) => console.error('WhatsApp:', e.message));

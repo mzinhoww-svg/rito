@@ -76,6 +76,8 @@ const servidorDjen = http.createServer((req, res) => {
   const itens = todas.filter((c) => (q.numeroProcesso ? c.numero_processo === q.numeroProcesso : true)
     && (q.numeroOab ? c.destinatarioadvogados.some((a) => a.advogado.numero_oab === q.numeroOab && a.advogado.uf_oab === q.ufOab) : true)
     && (q.nomeParte ? c.destinatarios.some((d) => d.nome.toUpperCase().includes(q.nomeParte.toUpperCase())) : true)
+    // busca no teor: como a de verdade pode ser folgada, a simulada também devolve uma publicação sem o texto pedido
+    && (q.texto ? c.texto.includes(q.texto) || c.id === 9203 : true)
     && (!q.dataDisponibilizacaoInicio || c.data_disponibilizacao >= q.dataDisponibilizacaoInicio)
     && (!q.dataDisponibilizacaoFim || c.data_disponibilizacao <= q.dataDisponibilizacaoFim));
   res.writeHead(200, { 'Content-Type': 'application/json', 'X-RateLimit-Limit': '20' });
@@ -1367,7 +1369,33 @@ test('tela Consulta: capa no DataJud sem cadastrar e cliente pelo CPF', async ()
   r = await doc('390.533.447-05');
   assert.equal(r.corpo.ligado, false);
   assert.equal(r.corpo.cliente?.nome, nome, JSON.stringify(r.corpo));
-  assert.deepEqual((await doc('111.444.777-35')).corpo, { ligado: false, cliente: null });
+  // sem a API paga, procura o CPF escrito no teor das publicações do DJEN e só mostra o que confere
+  const teor = (id, numero, texto, nomes) => ({ ...comunicacao(id, numero, 3, 'Intimação', 'Decisão', 'Vara Exemplo'), texto, destinatarios: nomes.map((n) => ({ nome: n, polo: 'A' })) });
+  const extrasAntes = djen.extras;
+  djen.extras = [
+    teor(9201, '00008323520184013202', 'Autor: FULANA DE TESTE, CPF 111.444.777-35.', ['FULANA DE TESTE']),
+    teor(9202, OUTRO, '<p>FULANA DE TESTE (11144477735) x BANCO</p>', ['FULANA DE TESTE', 'BANCO EXEMPLO S.A.']),
+    teor(9203, '00008332020184013202', 'Outra pessoa, conta 9111444777350.', ['OUTRA PESSOA']),
+    teor(9204, '00008332020184013202', 'O processo tramita em segredo de justiça. CPF 111.444.777-35.', ['F. T.']),
+  ];
+  djen.chamadas.length = 0;
+  try {
+    r = await A('POST', '/api/consultas/documento', { documento: '111.444.777-35', de: diasAtras(60), ate: diasAtras(0) });
+    assert.equal(r.status, 200, JSON.stringify(r.corpo));
+    assert.deepEqual([r.corpo.ligado, r.corpo.cliente], [false, null]);
+    assert.deepEqual(djen.chamadas.map((c) => c.texto), ['111.444.777-35', '11144477735'], 'com e sem pontuação');
+    assert.ok(djen.chamadas.every((c) => c.dataDisponibilizacaoInicio === diasAtras(60)));
+    assert.deepEqual(r.corpo.djen.processos.map((p) => p.numero_cnj.slice(0, 7)).sort(), ['0000777', '0000832']);
+    assert.equal(r.corpo.djen.processos.find((p) => p.numero_cnj.startsWith('0000832')).processo_id, ctx.processo);
+    assert.deepEqual(r.corpo.djen.nomes, ['FULANA DE TESTE', 'BANCO EXEMPLO S.A.'], 'quem mais aparece primeiro');
+    assert.equal(r.corpo.djen.consulta.termo, '***.444.777-**');
+    assert.equal(r.corpo.djen.consulta.completo, true);
+    const reg = (await A('GET', '/api/consultas')).corpo.consultas[0];
+    assert.deepEqual([reg.tipo, reg.termo, reg.resultados], ['cpf', '***.444.777-**', 2]);
+    assert.equal((await A('POST', '/api/consultas/documento', { documento: '111.444.777-35', de: '2020-01-01' })).status, 400, 'período máximo');
+    djen.modo = '429';
+    assert.equal((await doc('111.444.777-35')).status, 503);
+  } finally { djen.extras = extrasAntes; djen.modo = 'normal'; }
   assert.equal((await doc('111.111.111-11')).status, 400);
   assert.equal((await doc('390.533.447-05', EVA)).status, 403);
 

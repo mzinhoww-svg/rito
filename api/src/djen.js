@@ -79,7 +79,8 @@ async function pagina(params, numero, fetchFn) {
   return json;
 }
 
-// Consulta comunicações. filtro: { numeroOab, ufOab } ou { numeroProcesso }, mais { inicio, fim } (AAAA-MM-DD).
+// Consulta comunicações. filtro: { numeroOab, ufOab }, { numeroProcesso }, { nomeParte } ou { texto }, mais { inicio, fim }
+// (AAAA-MM-DD). maxPaginas: teto próprio, sem dividir o período (para quem espera na tela).
 // Devolve { itens, completo, ate }: ate = último dia percorrido sem buraco desde o início (com período; null se nem o
 // primeiro trecho foi). Um dia só acima do teto conta como percorrido (não há como pedir mais dele). Com completo=false,
 // quem chama avança o cursor só até ate: a próxima consulta recomeça no pedaço que faltou, não no período inteiro.
@@ -97,6 +98,11 @@ export async function consultarComunicacoes(filtro, { fetchFn = fetch } = {}, pr
     params.nomeParte = String(filtro.nomeParte).trim().slice(0, 150);
     if (params.nomeParte.length < 5) throw new ErroDjen('Nome da parte muito curto.', { temporario: false });
     if (!filtro.inicio) throw new ErroDjen('Busca por nome precisa de período.', { temporario: false });
+  } else if (filtro.texto) {
+    // palavras no teor da publicação (filtro "texto" da API). Também exige período
+    params.texto = String(filtro.texto).trim().slice(0, 150);
+    if (params.texto.length < 5) throw new ErroDjen('Texto muito curto.', { temporario: false });
+    if (!filtro.inicio) throw new ErroDjen('Busca no teor precisa de período.', { temporario: false });
   } else {
     throw new ErroDjen('Informe a OAB, o número do processo ou o nome da parte.', { temporario: false });
   }
@@ -104,9 +110,10 @@ export async function consultarComunicacoes(filtro, { fetchFn = fetch } = {}, pr
   if (filtro.fim) params.dataDisponibilizacaoFim = filtro.fim;
 
   const itens = [];
-  const { maxPaginas, porPagina } = cfg();
+  const { porPagina } = cfg();
+  const maxPaginas = filtro.maxPaginas || cfg().maxPaginas;
   // período que dá para dividir: se passar do teto de páginas, parte ao meio e busca cada metade (sem perder nada)
-  const divisivel = filtro.inicio && filtro.fim && filtro.inicio < filtro.fim && profundidade < 10;
+  const divisivel = !filtro.maxPaginas && filtro.inicio && filtro.fim && filtro.inicio < filtro.fim && profundidade < 10;
   for (let n = 1; n <= maxPaginas; n++) {
     const json = await naVez(() => pagina(params, n, fetchFn));
     itens.push(...(json.items || []));
@@ -130,6 +137,21 @@ export async function consultarComunicacoes(filtro, { fetchFn = fetch } = {}, pr
   // Sem período (ou janela que não dá mais para dividir): nada percorrido com certeza
   const umDia = !!filtro.inicio && filtro.inicio === filtro.fim;
   return { itens, completo: false, ate: umDia ? filtro.fim : null };
+}
+
+// Ao subir o servidor: o filtro "texto" responde e é respeitado? Uma página de um dia, procurando a palavra "CPF" (não
+// consulta ninguém). Só contagens vão para o log: quantas publicações do dia têm a palavra e, na amostra, quantas trazem
+// um CPF escrito por inteiro. É o que diz quanto a busca por CPF no teor consegue achar.
+export async function conferirTeorDjen(dia, { fetchFn = fetch } = {}) {
+  const periodo = { dataDisponibilizacaoInicio: dia, dataDisponibilizacaoFim: dia };
+  try {
+    const todas = await naVez(() => pagina(periodo, 1, fetchFn));
+    const comCpf = await naVez(() => pagina({ ...periodo, texto: 'CPF' }, 1, fetchFn));
+    const conta = (l, re) => (l || []).filter((i) => re.test(String(i.texto || ''))).length;
+    const inteiro = /(?<!\d)\d{3}\.\d{3}\.\d{3}-\d{2}(?!\d)/;
+    return `busca no teor em ${dia}: ${todas.count} publicações, ${comCpf.count} com a palavra CPF (amostra: ${conta(comCpf.items, /cpf/i)} de ${(comCpf.items || []).length} conferem, `
+      + `${conta(comCpf.items, inteiro)} com o número inteiro). Sem filtro: ${conta(todas.items, inteiro)} de ${(todas.items || []).length} com CPF inteiro.`;
+  } catch (e) { return `busca no teor falhou (${e.message})`; }
 }
 
 const limpo = (v, max = 500) => (v == null ? null : String(v).trim().slice(0, max) || null);
