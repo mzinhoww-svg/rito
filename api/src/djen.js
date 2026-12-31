@@ -139,21 +139,31 @@ export async function consultarComunicacoes(filtro, { fetchFn = fetch } = {}, pr
   return { itens, completo: false, ate: umDia ? filtro.fim : null };
 }
 
-// Ao subir o servidor: o filtro "texto" responde e é respeitado? Quatro páginas de um dia: uma amostra do TJSP (a API não
-// lista tudo sem filtro), a palavra "CPF" e o CNPJ do Banco do Brasil nas duas grafias (empresa, nunca uma pessoa).
-// Só contagens vão para o log: é o que diz quanto a busca por documento no teor consegue achar.
-export async function conferirTeorDjen(dia, { fetchFn = fetch } = {}) {
-  const buscar = (f) => naVez(() => pagina({ dataDisponibilizacaoInicio: dia, dataDisponibilizacaoFim: dia, ...f }, 1, fetchFn));
-  const conta = (r, re) => `${(r.items || []).filter((i) => re.test(String(i.texto || ''))).length} de ${(r.items || []).length}`;
+// Ao subir o servidor: o filtro "texto" responde e é respeitado? Uma página de cada: amostra do TJSP num dia (a API não
+// lista tudo sem filtro), a palavra "CPF" no mesmo dia, o CNPJ do Banco do Brasil nas duas grafias (empresa, nunca uma
+// pessoa) e o mesmo CNPJ em um ano, que é o tamanho da busca da tela. Só contagens e tempo vão para o log; o erro de uma
+// não esconde as outras.
+export async function conferirTeorDjen(dia, inicioAno, { fetchFn = fetch } = {}) {
   const inteiro = /(?<!\d)\d{3}\.\d{3}\.\d{3}-\d{2}(?!\d)/;
-  try {
-    const tjsp = await buscar({ siglaTribunal: 'TJSP' });
-    const cpf = await buscar({ texto: 'CPF' });
-    const bb = await buscar({ texto: '00.000.000/0001-91' });
-    const bbNumeros = await buscar({ texto: '00000000000191' });
-    return `busca no teor em ${dia}: TJSP ${tjsp.count}, com CPF inteiro ${conta(tjsp, inteiro)}; palavra CPF ${cpf.count}, com CPF inteiro ${conta(cpf, inteiro)}; `
-      + `CNPJ de teste ${bb.count}, conferem ${conta(bb, /00\.000\.000\/0001-91/)}; só números ${bbNumeros.count}, conferem ${conta(bbNumeros, /00000000000191/)}.`;
-  } catch (e) { return `busca no teor falhou (${e.message})`; }
+  const provas = [
+    ['TJSP no dia (com CPF)', dia, { siglaTribunal: 'TJSP' }, inteiro],
+    ['palavra CPF no dia (com CPF)', dia, { texto: 'CPF' }, inteiro],
+    ['CNPJ no dia', dia, { texto: '00.000.000/0001-91' }, /00\.000\.000\/0001-91/],
+    ['CNPJ só números no dia', dia, { texto: '00000000000191' }, /00000000000191/],
+    ['CNPJ no ano', inicioAno, { texto: '00.000.000/0001-91' }, /00\.000\.000\/0001-91/],
+  ];
+  const partes = [];
+  for (const [nome, inicio, filtro, re] of provas) {
+    try {
+      partes.push(await naVez(async () => {
+        const t0 = Date.now();
+        const r = await pagina({ dataDisponibilizacaoInicio: inicio, dataDisponibilizacaoFim: dia, ...filtro }, 1, fetchFn);
+        const itens = r.items || [];
+        return `${nome}: ${r.count}, ${itens.filter((i) => re.test(String(i.texto || ''))).length} de ${itens.length} em ${((Date.now() - t0) / 1000).toFixed(1)}s`;
+      }));
+    } catch (e) { partes.push(`${nome}: ${e.message}`); }
+  }
+  return `busca no teor em ${dia}. ${partes.join(' | ')}`;
 }
 
 const limpo = (v, max = 500) => (v == null ? null : String(v).trim().slice(0, max) || null);

@@ -453,7 +453,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   process.on('SIGINT', () => desligar('SIGINT'));
   if (!process.env.DATAJUD_API_KEY) console.warn('Aviso: sem DATAJUD_API_KEY no .env, o monitoramento de processos não consulta o DataJud.');
   else conferirDataJud().then((r) => console.log(`DataJud: ${r}`));
-  conferirTeorDjen(somarDias(hoje(), -14)).then((r) => console.log(`DJEN: ${r}`)); // um dia já fechado
+  conferirTeorDjen(somarDias(hoje(), -14), somarDias(hoje(), -365)).then((r) => console.log(`DJEN: ${r}`)); // um dia já fechado
   iniciarMonitor();
   iniciarRotinaDjen();
   iniciarWhatsapp(receber).catch((e) => console.error('WhatsApp:', e.message));
