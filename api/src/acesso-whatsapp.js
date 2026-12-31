@@ -209,11 +209,23 @@ export async function rotasAcessoWhatsapp(req, res, caminho, corpo) {
     // quem não tem conta recebe o convite para o teste (só o dono do número lê: não revela nada a quem digitou)
     const resposta = tem
       ? `Seu código do Rito: ${otp.slice(0, 3)} ${otp.slice(3)}\n\nVale ${MIN_OTP} minutos. Não passe para ninguém.`
-      : `Não achamos conta no Rito com este número. Para testar grátis: ${urlPublica(req)}/conheca/`;
+      : `Não achamos conta no Rito com o número ${mostrarNumero(numero)}. Para criar a sua, com teste grátis: ${urlPublica(req)}/conheca/#teste`;
     const { codigo, waLink } = await pedirCodigo(cfg, { assunto: `login.entrar.${id}`, resposta, mensagem: 'Quero entrar no Rito. Código: {{code}}' });
     await banco().query(`INSERT INTO acessos_whatsapp (id, tipo, whatsapp, codigo_wa, otp_hash, ip, expira_em)
       VALUES ($1, 'login', $2, $3, $4, $5, now() + make_interval(mins => $6))`, [id, numero, codigo, sha(`${id}:${otp}`), ip.slice(0, 60), MIN_PEDIDO]);
     return [201, { pedido: id, codigo, wa_link: waLink, numero: mostrarNumero(numero) }];
+  }
+
+  // a tela acompanha o pedido. "sem_conta" só aparece depois que o próprio número digitado escreveu:
+  // quem digita o número de outra pessoa não descobre se ela usa o Rito
+  const mLogin = caminho.match(/^\/api\/auth\/whatsapp\/pedido\/([A-Za-z0-9_-]{20,64})$/);
+  if (mLogin && req.method === 'GET') {
+    const p = await pedido(mLogin[1]);
+    if (!p || p.tipo !== 'login') falha(404, 'Pedido não encontrado.');
+    if (p.usado_em || new Date(p.expira_em) < new Date()) return [200, { situacao: 'expirado' }];
+    if (!p.confirmado_em) return [200, { situacao: 'aguardando' }];
+    if (p.whatsapp_confirmado !== p.whatsapp) return [200, { situacao: 'outro_numero' }];
+    return [200, { situacao: (await usuarioPorWhatsapp(p.whatsapp)) ? 'codigo_enviado' : 'sem_conta' }];
   }
 
   if (caminho === '/api/auth/whatsapp/entrar' && req.method === 'POST') {

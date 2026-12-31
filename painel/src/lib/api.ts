@@ -539,6 +539,9 @@ export const authApi = {
   /** login pelo WhatsApp: pede o código (a pessoa envia a mensagem pronta e recebe 6 dígitos na resposta) */
   whatsappCodigo: (whatsapp: string) =>
     api<{ pedido: string; codigo: string; wa_link: string; numero: string }>('/api/auth/whatsapp/codigo', { method: 'POST', body: { whatsapp } }),
+  /** em que pé está o pedido: a tela avisa quando o número não tem conta, em vez de esperar um código que não vem */
+  whatsappPedido: (pedido: string) =>
+    api<{ situacao: 'aguardando' | 'codigo_enviado' | 'sem_conta' | 'outro_numero' | 'expirado' }>(`/api/auth/whatsapp/pedido/${pedido}`),
   whatsappEntrar: (pedido: string, codigo: string) =>
     api<SessaoRito>('/api/auth/whatsapp/entrar', { method: 'POST', body: { pedido, codigo } }).then((s) => { esquecerEquipe(); return s; }),
   /** link pessoal que chega no WhatsApp (?acesso=...) */

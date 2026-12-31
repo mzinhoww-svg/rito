@@ -170,9 +170,31 @@ test('login por número + código: só o dono do número entra', async () => {
 });
 
 test('número sem conta recebe o convite para o teste', async () => {
-  const r = await sessao()('POST', '/api/auth/whatsapp/codigo', { whatsapp: '31 99999-0000' });
+  const S = sessao();
+  const r = await S('POST', '/api/auth/whatsapp/codigo', { whatsapp: '31 99999-0000' });
   assert.equal(r.status, 201);
-  assert.match(pedidosGateway.at(-1).replyText, /Não achamos conta/);
+  const g = pedidosGateway.at(-1);
+  assert.match(g.replyText, /Não achamos conta no Rito com o número \(31\) 99999-0000/);
+  assert.match(g.replyText, /\/conheca\/#teste/);
+
+  // a tela só fica sabendo depois que o dono do número escreveu
+  const ver = async (id) => (await S('GET', `/api/auth/whatsapp/pedido/${id}`));
+  assert.deepEqual((await ver(r.corpo.pedido)).corpo, { situacao: 'aguardando' });
+  await webhook(confirmado(g.subjectId, '5531999990000'));
+  assert.deepEqual((await ver(r.corpo.pedido)).corpo, { situacao: 'sem_conta' });
+
+  // quem escreveu de outro número não descobre se o número digitado tem conta
+  const o = await S('POST', '/api/auth/whatsapp/codigo', { whatsapp: '31 99999-0000' });
+  await webhook(confirmado(pedidosGateway.at(-1).subjectId, '5521999990000'));
+  assert.deepEqual((await ver(o.corpo.pedido)).corpo, { situacao: 'outro_numero' });
+
+  const c = await S('POST', '/api/auth/whatsapp/codigo', { whatsapp: '11 98765-4321' });
+  await webhook(confirmado(pedidosGateway.at(-1).subjectId, '5511987654321'));
+  assert.deepEqual((await ver(c.corpo.pedido)).corpo, { situacao: 'codigo_enviado' });
+
+  await pglite.query("UPDATE acessos_whatsapp SET expira_em = now() - interval '1 minute' WHERE id = $1", [c.corpo.pedido]);
+  assert.deepEqual((await ver(c.corpo.pedido)).corpo, { situacao: 'expirado' });
+  assert.equal((await ver('x'.repeat(24))).status, 404);
 });
 
 test('teste vencido não entra', async () => {

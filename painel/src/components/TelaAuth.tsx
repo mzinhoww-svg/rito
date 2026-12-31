@@ -120,6 +120,32 @@ function EntrarWhatsapp({ onAutenticado, trocar, avisoInicial }: Props & { troca
   const [abriu, setAbriu] = useState(false);
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState<string | null>(avisoInicial);
+  const [semConta, setSemConta] = useState(false);
+
+  // acompanha o pedido até o WhatsApp responder (a pessoa sai para o WhatsApp e volta para cá)
+  const pedidoId = pedido?.pedido;
+  useEffect(() => {
+    if (!pedidoId) return;
+    let vivo = true;
+    let espera: number | undefined;
+    const olhar = async () => {
+      const r = await authApi.whatsappPedido(pedidoId).catch(() => null);
+      if (!vivo) return;
+      if (r?.situacao === 'sem_conta') { setErro(null); setSemConta(true); return; }
+      if (r?.situacao === 'outro_numero') { setErro('A mensagem saiu de outro número. Volte e digite o número do WhatsApp que você está usando.'); return; }
+      if (r?.situacao === 'expirado') { setErro('Este código venceu. Volte e peça outro.'); return; }
+      if (r?.situacao === 'codigo_enviado') return;
+      espera = window.setTimeout(olhar, 3000);
+    };
+    espera = window.setTimeout(olhar, 3000);
+    return () => { vivo = false; window.clearTimeout(espera); };
+  }, [pedidoId]);
+
+  function recomecar() {
+    setPedido(null);
+    setSemConta(false);
+    setErro(null);
+  }
 
   async function pedirCodigo(e: FormEvent) {
     e.preventDefault();
@@ -170,6 +196,21 @@ function EntrarWhatsapp({ onAutenticado, trocar, avisoInicial }: Props & { troca
     );
   }
 
+  if (semConta) {
+    return (
+      <div className="k-auth-form k-auth-cartao" role="status">
+        <h2>Este número ainda não tem conta</h2>
+        <p className="k-auth-texto-p">Não achamos conta no Rito com <span className="whitespace-nowrap">{pedido.numero}</span>. Crie a sua no teste grátis ou entre com outro número.</p>
+        <a className="k-botao k-botao-escuro k-auth-principal" href="/conheca/#teste">
+          Criar conta no teste grátis<ArrowRight className="w-4 h-4" />
+        </a>
+        <button type="button" className="k-botao justify-center" onClick={recomecar}>
+          <ArrowLeft className="w-4 h-4" />Usar outro número
+        </button>
+      </div>
+    );
+  }
+
   return (
     <form onSubmit={entrar} className="k-auth-form k-auth-cartao">
       <h2>Confirme pelo WhatsApp</h2>
@@ -178,7 +219,7 @@ function EntrarWhatsapp({ onAutenticado, trocar, avisoInicial }: Props & { troca
           <span>1</span>
           <div>
             <b>Envie a mensagem pronta</b>
-            <small>Ela leva o código {pedido.codigo}. Mande do número <span className="whitespace-nowrap">{pedido.numero}</span>.</small>
+            <small>Ela leva o código {pedido.codigo}. Mande do número <span className="whitespace-nowrap">{pedido.numero}</span>, uma vez só.</small>
           </div>
         </li>
         <li>
@@ -199,7 +240,7 @@ function EntrarWhatsapp({ onAutenticado, trocar, avisoInicial }: Props & { troca
       </label>
       {erro && <div role="alert" className="k-auth-erro">{erro}</div>}
       <div className="k-auth-acoes">
-        <button type="button" className="k-botao" onClick={() => { setPedido(null); setErro(null); }}>
+        <button type="button" className="k-botao" onClick={recomecar}>
           <ArrowLeft className="w-4 h-4" />Voltar
         </button>
         <button type="submit" disabled={carregando || otp.replace(/\D/g, '').length !== 6} className="k-botao k-botao-escuro k-auth-principal">
