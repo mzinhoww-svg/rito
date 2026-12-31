@@ -373,6 +373,9 @@ O que uma API jurídica comercial (como a do Escavador) oferece, feito só com f
 | | |
 |---|---|
 | `GET /api/consultas/djen?oab=123456/SP` · `?parte=Nome Completo` · `?processo=CNJ` (`&de=&ate=`, até 366 dias; padrão: 90) | publicações agrupadas por processo, com `processo_id` quando o escritório já tem o processo; por nome, avisa sobre homônimos |
+| `GET /api/consultas/datajud?processo=CNJ` | capa e últimos andamentos no DataJud, sem cadastrar o processo |
+| `GET /api/consultas/datajud/pesquisa?tribunal=tjsp` (`&classe=&assunto=&orgao=&municipio=&grau=&de=&ate=&depois=`) | pesquisa num tribunal pelos campos públicos do DataJud; classe, assunto e órgão por código ou nome; `depois` traz a página seguinte |
+| `POST /api/consultas/documento` | `{ documento }`: processos de um CPF/CNPJ pela API paga do Juri+ (`JURIMAIS_API_KEY`), com limite mensal. Sem a chave, devolve só o cliente do escritório com o documento. O registro guarda o documento mascarado |
 | `GET /api/consultas` | registro das consultas (quem, o quê, quando, quantos resultados). O responsável vê todas com `?de=todos` |
 
 ### Nome de cliente monitorado (novos processos)
@@ -412,7 +415,7 @@ processos visíveis). `leitura` só faz GET; nenhum token cria token nem troca s
 | Escavador | Rito |
 |---|---|
 | Processo por número (capa, partes, movimentações, instâncias) | ✅ capa + movimentações (DataJud), partes/advogados (DJEN) e, pelo MNI do PJe, valor da causa e partes com CPF/CNPJ |
-| Processos por OAB / por nome | ✅ consulta avulsa no DJEN (publicações). Por CPF/CNPJ: ❌ (não há fonte pública) |
+| Processos por OAB / por nome | ✅ consulta avulsa no DJEN (publicações). Por CPF/CNPJ: opcional, pela API paga do Juri+ (não há fonte pública) |
 | Monitoramento de processos e de novos processos | ✅ processos (DataJud + DJEN), OABs da equipe e nome de cliente |
 | Diários oficiais | ✅ DJEN (diário nacional). Diários estaduais/municipais antigos: ❌ |
 | Callbacks | ✅ webhooks assinados |

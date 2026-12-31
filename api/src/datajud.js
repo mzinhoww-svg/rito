@@ -56,7 +56,20 @@ export async function consultarProcesso(numeroLimpo, indice, { chave = process.e
   }
 }
 
+// ao subir o servidor: a chave vale e o CNJ responde? (aparece no log; não consulta processo de ninguém)
+export async function conferirDataJud() {
+  try {
+    await umaChamada('0'.repeat(20), 'tjdft', process.env.DATAJUD_API_KEY, fetch, 20000);
+    return 'chave aceita, consulta funcionando.';
+  } catch (e) { return `falhou (${e.message})`; }
+}
+
 async function umaChamada(numeroLimpo, indice, chave, fetchFn, limite) {
+  const corpo = { query: { match: { numeroProcesso: numeroLimpo } }, size: 10 };
+  return (await pedir(indice, corpo, { chave, fetchFn, limite, rotulo: numeroLimpo })).hits.map((h) => h._source).filter(Boolean);
+}
+
+async function pedir(indice, corpo, { chave, fetchFn, limite, rotulo }) {
   const { base } = cfg();
   const tempoLimite = limite ?? cfg().tempoLimite;
   {
@@ -65,7 +78,7 @@ async function umaChamada(numeroLimpo, indice, chave, fetchFn, limite) {
       resp = await fetchFn(`${base}/api_publica_${indice}/_search`, {
         method: 'POST',
         headers: { Authorization: `APIKey ${chave}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: { match: { numeroProcesso: numeroLimpo } }, size: 10 }),
+        body: JSON.stringify(corpo),
         signal: AbortSignal.timeout(tempoLimite),
       });
     } catch (e) {
@@ -82,17 +95,63 @@ async function umaChamada(numeroLimpo, indice, chave, fetchFn, limite) {
       const tipo = json?.error?.caused_by?.type || json?.error?.type || `HTTP ${resp.status}`;
       throw new ErroDataJud(`DataJud com erro temporário (${tipo}).`, { status: resp.status });
     }
-    const registros = (json.hits?.hits || []).map((h) => h._source).filter(Boolean);
+    const registros = json.hits?.hits || [];
     // HTTP 200 com parte dos shards falhando (ou tempo esgotado) e nenhum resultado: NÃO quer dizer "não existe".
     // Visto ao vivo em 06/12/2026 ("_shards": { "failed": 6 } e "hits": []). Trata como falha temporária.
     if (!registros.length && (json.timed_out || json._shards?.failed > 0)) {
       throw new ErroDataJud(`DataJud respondeu incompleto (${json._shards?.failed || 0} de ${json._shards?.total || '?'} partes falharam).`, { status: resp.status });
     }
     if (registros.length && (json.timed_out || json._shards?.failed > 0)) {
-      console.warn(`DataJud (${numeroLimpo}): resposta parcial (${json._shards?.failed || 0} de ${json._shards?.total || '?'} partes falharam, timed_out=${!!json.timed_out}).`);
+      console.warn(`DataJud (${rotulo}): resposta parcial (${json._shards?.failed || 0} de ${json._shards?.total || '?'} partes falharam, timed_out=${!!json.timed_out}).`);
     }
-    return registros;
+    return { hits: registros, total: json.hits?.total };
   }
+}
+
+// Pesquisa num tribunal pelos campos públicos da capa (wiki: exemplos 2 e 3 e glossário). Classe, assunto e órgão
+// aceitam o código da TPU/CNJ ou palavras do nome. Página seguinte: search_after com o "sort" do último registro.
+// dataAjuizamento vem em ISO na maioria e compacta (AAAAMMDDhhmmss) em alguns tribunais: o período procura nos dois.
+const POR_PAGINA = 20;
+const campoTpu = (campo, v) => (/^\d{1,9}$/.test(v) ? { match: { [`${campo}.codigo`]: Number(v) } } : { match: { [`${campo}.nome`]: { query: v, operator: 'and' } } });
+export function montarPesquisa({ classe, assunto, orgao, municipio, grau, de, ate, depois }, { soIso = false } = {}) {
+  const must = [];
+  if (classe) must.push(campoTpu('classe', classe));
+  if (assunto) must.push(campoTpu('assuntos', assunto));
+  if (orgao) must.push(campoTpu('orgaoJulgador', orgao));
+  if (municipio) must.push({ match: { 'orgaoJulgador.codigoMunicipioIBGE': municipio } });
+  if (grau) must.push({ match: { grau } });
+  if (de || ate) {
+    const faixa = (a, b) => ({ range: { dataAjuizamento: { ...(de ? { gte: a } : {}), ...(ate ? { lte: b } : {}) } } });
+    const compacta = (d) => String(d).replaceAll('-', '');
+    const opcoes = [faixa(`${de}T00:00:00.000Z`, `${ate}T23:59:59.999Z`)];
+    if (!soIso) opcoes.push(faixa(`${compacta(de)}000000`, `${compacta(ate)}235959`));
+    must.push({ bool: { should: opcoes, minimum_should_match: 1 } });
+  }
+  return {
+    size: POR_PAGINA, query: { bool: { must } }, sort: [{ '@timestamp': { order: 'desc' } }],
+    _source: ['numeroProcesso', 'tribunal', 'grau', 'classe', 'assuntos', 'orgaoJulgador', 'dataAjuizamento', 'nivelSigilo', 'dataHoraUltimaAtualizacao'],
+    ...(depois ? { search_after: [depois] } : {}),
+  };
+}
+export async function pesquisarProcessos(indice, filtros, { chave = process.env.DATAJUD_API_KEY, fetchFn = fetch, tempoLimite = 40000 } = {}) {
+  if (!chave) throw new ErroDataJud('Falta DATAJUD_API_KEY no .env (chave pública da wiki do DataJud).', { temporario: false });
+  const buscar = (opcoes) => naVez(() => pedir(indice, montarPesquisa(filtros, opcoes), { chave, fetchFn, limite: tempoLimite, rotulo: 'pesquisa' }));
+  let r;
+  try { r = await buscar(); } catch (e) {
+    // tribunal cujo índice não aceita a data compacta recusa a pesquisa inteira: tenta só com a data ISO
+    if (e.status !== 400 || !(filtros.de || filtros.ate)) throw e;
+    r = await buscar({ soIso: true });
+  }
+  const ultimo = r.hits.at(-1)?.sort?.[0];
+  return {
+    total: Number(r.total?.value) || 0, total_minimo: r.total?.relation === 'gte',
+    depois: r.hits.length === POR_PAGINA && Number.isSafeInteger(ultimo) ? ultimo : null,
+    registros: r.hits.map((h) => h._source).filter((x) => x && !(x.nivelSigilo > 0)).map((x) => {
+      const d = normalizar([x]);
+      return { numero: x.numeroProcesso, grau: d.grau, classe: d.classe, assuntos: d.assuntos.map((a) => a.nome).filter(Boolean).slice(0, 3),
+        orgao_julgador: d.orgao_julgador, data_ajuizamento: d.data_ajuizamento, atualizado_em: d.atualizado_em };
+    }),
+  };
 }
 
 // "2026-06-08T14:55:23.378000Z" e "2018-10-29T00:00:00.000Z" → ISO aceito pelo Postgres

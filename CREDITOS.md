@@ -26,6 +26,7 @@ Tudo que o Rito incorpora de outros projetos e APIs. Adicione uma linha ao pluga
 | Fotos da landing (Pexels e geradas por IA) | ver [landing/CREDITOS.md](landing/CREDITOS.md) | Licença Pexels / uso livre | imagens da landing; a colunata (Pexels 21263262) também é o fundo da entrada do painel (`painel/public/entrada-colunas.webp`) |
 | API Pública do DataJud (CNJ) | https://datajud-wiki.cnj.jus.br/api-publica/ | Termo de uso v1.2 do CNJ: uso legal e não comercial; sem garantia de precisão | monitoramento de processos (`api/`) |
 | API de Comunicações Processuais do DJEN (CNJ) | https://comunica.pje.jus.br | pública (Resolução CNJ 455/2022); limite de 20 consultas por janela | intimações por OAB e por processo (`api/`) |
+| API do Juri+ (opcional, paga) | https://jurimais.com.br/docs | https://jurimais.com.br/juri-termos: revender ou redistribuir os dados exige autorização por escrito | busca de processos por CPF/CNPJ (`api/src/consulta-documento.js`) |
 | node-postgres (`pg`) | https://github.com/brianc/node-postgres | MIT | acesso ao PostgreSQL (`api/`) |
 | Baileys | https://github.com/WhiskeySockets/Baileys | MIT (cliente **não oficial** do WhatsApp: os termos do WhatsApp não permitem; só para teste) | login por QR e mensagens do WhatsApp (`api/`, opcional) |
 | node-qrcode | https://github.com/soldair/node-qrcode | MIT | imagem do QR code de login (`api/`, opcional) |

@@ -44,6 +44,7 @@ import {
 export type SecaoDestino =
   | 'radar'
   | 'jurisprudencia'
+  | 'consulta'
   | 'peticoes'
   | 'clientes'
   | 'processos'
