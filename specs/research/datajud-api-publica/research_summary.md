@@ -32,5 +32,5 @@ Paginação: `sort` por `@timestamp` e `search_after` com o valor do último reg
 ## Decisões
 
 1. Nome e OAB continuam no DJEN, que tem esses campos.
-2. CPF/CNPJ de qualquer pessoa depende de API paga; a integração com o Juri+ fica desligada até existir `JURIMAIS_API_KEY`.
+2. CPF/CNPJ de qualquer pessoa depende de API paga; a integração com o Juri+ existe no código, mas o dono do projeto decidiu não usar (31/12/2026). Na tela, o CPF/CNPJ acha só clientes do escritório.
 3. Não conferido ao vivo no desenvolvimento: a pesquisa por nome (`match`) e por período em cada tribunal.

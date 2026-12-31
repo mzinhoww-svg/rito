@@ -11,7 +11,7 @@ import { formatarDataCurta, hojeIso, somarDiasIso } from '../lib/format';
 import { Botao, Chips, Grupo, Migalha, Paginado, Pilula, Topo, Vazio } from '../ui/kit';
 
 type Tipo = 'documento' | 'processo' | 'oab' | 'parte';
-const NOME_TIPO: Record<Tipo, string> = { documento: 'CPF ou CNPJ', processo: 'número do processo', oab: 'OAB', parte: 'nome da parte' };
+const NOME_TIPO: Record<Tipo, string> = { documento: 'CPF ou CNPJ de cliente', processo: 'número do processo', oab: 'OAB', parte: 'nome da parte' };
 const campo = 'w-full rounded-2xl border border-black/10 bg-[#faf9f7] px-3.5 py-2.5 text-sm focus:outline-none focus:border-black/30';
 const rotulo = 'block text-xs font-medium text-neutral-600 mb-1';
 const mensagem = (e: unknown) => (e instanceof ErroApi || e instanceof Error ? e.message : 'Não foi possível consultar.');
@@ -45,7 +45,7 @@ export function PaginaConsulta() {
     e.preventDefault();
     const t = termo.trim();
     setErro(null); setAviso(null); setDjen(null); setDatajud(null); setErroDatajud(null); setDocumento(null);
-    if (!tipo) { setErro('Digite o nome completo, a OAB com o estado (123456/SP), o número do processo com 20 dígitos ou um CPF/CNPJ.'); return; }
+    if (!tipo) { setErro('Digite o nome completo, a OAB com o estado (123456/SP), o número do processo com 20 dígitos ou o CPF ou CNPJ de um cliente do escritório.'); return; }
     setConsultando(true);
     try {
       if (tipo === 'processo') {
@@ -56,7 +56,7 @@ export function PaginaConsulta() {
         const r = await consultasApi.documento(t);
         if (r.ligado) { setDocumento(r); return; }
         const { cliente } = r;
-        if (!cliente) { setAviso('A busca por CPF/CNPJ de qualquer pessoa ainda não está ligada, e nenhum cliente do escritório tem este documento. Digite o nome completo da pessoa ou da empresa.'); return; }
+        if (!cliente) { setAviso('Nenhum cliente do escritório tem este CPF ou CNPJ. Para procurar outra pessoa ou empresa, digite o nome completo.'); return; }
         setAviso(`CPF/CNPJ de ${cliente.nome}. Buscando pelo nome, porque as fontes oficiais não buscam por documento.`);
         setDjen(await consultasApi.djen({ parte: cliente.nome }, { de, ate }));
       } else {
@@ -90,9 +90,9 @@ export function PaginaConsulta() {
 
   return (
     <div className="space-y-4">
-      <Topo linha={<Migalha para="processos" rotulo="Processos" />} titulo="Consulta" sub="Ache processos nas bases oficiais do CNJ: por número, nome, OAB, CPF/CNPJ ou tribunal." />
+      <Topo linha={<Migalha para="processos" rotulo="Processos" />} titulo="Consulta" sub="Ache processos nas bases oficiais do CNJ: por número, nome, OAB, tribunal ou CPF/CNPJ de um cliente." />
 
-      <Chips opcoes={[{ id: 'direta', rotulo: 'Número, nome, OAB ou CPF' }, { id: 'pesquisa', rotulo: 'Por tribunal e assunto' }]} valor={modo} onChange={(m) => { setModo(m); setErro(null); }} />
+      <Chips opcoes={[{ id: 'direta', rotulo: 'Número, nome, OAB ou cliente' }, { id: 'pesquisa', rotulo: 'Por tribunal e assunto' }]} valor={modo} onChange={(m) => { setModo(m); setErro(null); }} />
 
       {modo === 'pesquisa' && <Pesquisa acao={acao} erroAcao={erro} />}
       {modo === 'direta' && <>
@@ -101,7 +101,7 @@ export function PaginaConsulta() {
           <div className="grow basis-72 min-w-0">
             <label className={rotulo} htmlFor="consulta-termo">O que você procura</label>
             <input id="consulta-termo" className={campo} value={termo} onChange={(e) => setTermo(e.target.value)} autoComplete="off" maxLength={150}
-              placeholder="Nome completo, OAB, processo ou CPF/CNPJ" />
+              placeholder="Nome completo, OAB, processo ou CPF de cliente" />
           </div>
           {tipo !== 'processo' && <>
             <div className="grow sm:grow-0"><label className={rotulo} htmlFor="consulta-de">De</label><input id="consulta-de" type="date" className={campo} value={de} max={ate} onChange={(e) => setDe(e.target.value)} /></div>
